@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { nextVoucherNo } from "@/lib/documents/numbering";
+import { postVoucherToGL, unpostVoucherFromGL } from "@/lib/accounts/gl";
 import type { JtmCode, VoucherStatus } from "@/generated/prisma/client";
 
 const INVOICE_TYPES: JtmCode[] = ["SALES_INVOICE", "PURCHASE_INVOICE"];
@@ -117,12 +118,27 @@ export async function createSimpleVoucher(
   redirect(`/accounts/vouchers/${voucher.id}`);
 }
 
-export async function changeVoucherStatus(voucherId: string, formData: FormData) {
+export async function changeVoucherStatus(
+  voucherId: string,
+  pathname: string,
+  _prev: { error?: string } | undefined,
+  formData: FormData
+) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
   const status = String(formData.get("status") ?? "") as VoucherStatus;
   if (!status) return;
+
+  const current = await prisma.voucher.findFirst({ where: { id: voucherId, companyId: session.companyId } });
+  if (!current) return { error: "Voucher not found." };
+
+  if (status === "POSTED" && current.status !== "POSTED") {
+    const result = await postVoucherToGL(session.companyId, voucherId);
+    if (!result.ok) return { error: result.error };
+  } else if (status !== "POSTED" && current.status === "POSTED") {
+    await unpostVoucherFromGL(voucherId);
+  }
 
   await prisma.voucher.update({ where: { id: voucherId }, data: { status } });
 
@@ -135,7 +151,7 @@ export async function changeVoucherStatus(voucherId: string, formData: FormData)
     remarks: `Status -> ${status}`,
   });
 
-  revalidatePath(`/accounts/vouchers/${voucherId}`);
+  revalidatePath(pathname);
 }
 
 export async function allocateVoucher(

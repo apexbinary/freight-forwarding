@@ -218,6 +218,37 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
     ],
     delegate: prisma.chargeMaster,
   },
+  "chart-of-accounts": {
+    key: "chart-of-accounts",
+    label: "Account",
+    pluralLabel: "Chart of Accounts",
+    companyScoped: true,
+    columns: [
+      { key: "code", label: "Code" },
+      { key: "name", label: "Name" },
+      { key: "type", label: "Type" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async () => [
+      { name: "code", label: "Code", type: "text", required: true },
+      { name: "name", label: "Name", type: "text", required: true },
+      {
+        name: "type",
+        label: "Type",
+        type: "select",
+        required: true,
+        options: [
+          { value: "ASSET", label: "Asset" },
+          { value: "LIABILITY", label: "Liability" },
+          { value: "EQUITY", label: "Equity" },
+          { value: "INCOME", label: "Income" },
+          { value: "EXPENSE", label: "Expense" },
+        ],
+      },
+      { name: "status", label: "Status", type: "select", options: STATUS_OPTIONS },
+    ],
+    delegate: prisma.chartOfAccount,
+  },
   vessels: {
     key: "vessels",
     label: "Vessel",

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { requirePermission, PermissionDeniedError } from "@/lib/permissions";
 import type { OrgCategory } from "@/generated/prisma/client";
 
 const CATEGORY_VALUES: OrgCategory[] = ["CLIENT", "VENDOR", "AGENT", "CARRIER", "BANK", "OTHER"];
@@ -12,6 +13,12 @@ const CATEGORY_VALUES: OrgCategory[] = ["CLIENT", "VENDOR", "AGENT", "CARRIER", 
 export async function createOrganization(_prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "MASTERS", "create");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
 
   const code = String(formData.get("code") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
@@ -52,6 +59,12 @@ export async function createOrganization(_prev: { error?: string } | undefined, 
 export async function updateOrganization(id: string, _prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "MASTERS", "edit");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "Name is required." };

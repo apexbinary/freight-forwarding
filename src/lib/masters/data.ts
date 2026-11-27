@@ -66,6 +66,16 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
         status: r.status,
       }));
     }
+    case "chart-of-accounts": {
+      const rows = await prisma.chartOfAccount.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        type: r.type,
+        status: r.status,
+      }));
+    }
     case "vessels": {
       const rows = await prisma.vessel.findMany({ where: { companyId }, orderBy: { name: "asc" } });
       return rows.map((r) => ({
@@ -139,6 +149,11 @@ export async function listMasterRawRecords(
       for (const r of rows) out[r.id] = { ...r };
       break;
     }
+    case "chart-of-accounts": {
+      const rows = await prisma.chartOfAccount.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
     case "vessels": {
       const rows = await prisma.vessel.findMany({ where: { companyId } });
       for (const r of rows) out[r.id] = { ...r };
@@ -172,6 +187,8 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       return prisma.commodity.findUnique({ where: { id } });
     case "charge-masters":
       return prisma.chargeMaster.findUnique({ where: { id } });
+    case "chart-of-accounts":
+      return prisma.chartOfAccount.findUnique({ where: { id } });
     case "vessels":
       return prisma.vessel.findUnique({ where: { id } });
     case "voyages": {

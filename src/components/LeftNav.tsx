@@ -9,6 +9,7 @@ const MODULE_HREF: Record<string, string> = {
   ACCOUNTS: "/accounts",
   OPERATIONS: "/operations",
   MANAGEMENT: "/management",
+  ADMINISTRATOR: "/administrator",
 };
 
 export function LeftNav({ moduleCodes }: { moduleCodes: string[] }) {

@@ -18,6 +18,16 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+export type ModulePermission = {
+  canView: boolean;
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+const FULL_PERMISSION: ModulePermission = { canView: true, canCreate: true, canEdit: true, canDelete: true };
+const VIEW_ONLY_PERMISSION: ModulePermission = { canView: true, canCreate: false, canEdit: false, canDelete: false };
+
 export type SessionContext = {
   userId: string;
   username: string;
@@ -27,6 +37,11 @@ export type SessionContext = {
   branchId: string;
   branchName: string;
   moduleCodes: string[];
+  roleId: string | null;
+  // Per-module CRUD permissions. A user with no role is unrestricted (full
+  // access to any module they're granted) for backward compatibility with
+  // admin-style accounts that predate this model.
+  permissions: Record<string, ModulePermission>;
 };
 
 // Fresa's real app allows exactly one active session per username — a new
@@ -73,6 +88,7 @@ export async function getSession(): Promise<SessionContext | null> {
           company: true,
           defaultBranch: true,
           moduleAccess: { include: { module: true } },
+          role: { include: { permissions: { include: { module: true } } } },
         },
       },
     },
@@ -80,6 +96,24 @@ export async function getSession(): Promise<SessionContext | null> {
 
   if (!session || session.expiresAt < new Date()) return null;
   if (session.user.status !== "ACTIVE") return null;
+
+  const moduleCodes = session.user.moduleAccess.map((m) => m.module.code);
+  const permissions: Record<string, ModulePermission> = {};
+  for (const code of moduleCodes) {
+    if (!session.user.role) {
+      permissions[code] = FULL_PERMISSION;
+      continue;
+    }
+    const rolePerm = session.user.role.permissions.find((p) => p.module.code === code);
+    permissions[code] = rolePerm
+      ? {
+          canView: rolePerm.canView,
+          canCreate: rolePerm.canCreate,
+          canEdit: rolePerm.canEdit,
+          canDelete: rolePerm.canDelete,
+        }
+      : VIEW_ONLY_PERMISSION;
+  }
 
   return {
     userId: session.user.id,
@@ -89,7 +123,9 @@ export async function getSession(): Promise<SessionContext | null> {
     companyName: session.user.company.name,
     branchId: session.user.defaultBranchId,
     branchName: session.user.defaultBranch.name,
-    moduleCodes: session.user.moduleAccess.map((m) => m.module.code),
+    moduleCodes,
+    roleId: session.user.roleId,
+    permissions,
   };
 }
 

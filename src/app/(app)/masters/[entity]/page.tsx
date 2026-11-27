@@ -5,6 +5,7 @@ import { getMasterDef } from "@/lib/masters/registry";
 import { listMasterRows, listMasterRawRecords } from "@/lib/masters/data";
 import { upsertMasterRecord, deleteMasterRecord } from "@/lib/masters/mutate";
 import { MasterListClient } from "@/components/masters/MasterListClient";
+import { hasPermission } from "@/lib/permissions";
 
 export default async function MasterEntityPage({
   params,
@@ -28,7 +29,7 @@ export default async function MasterEntityPage({
     "use server";
     const s = await getSession();
     if (!s) throw new Error("UNAUTHENTICATED");
-    const result = await upsertMasterRecord(entity, s.companyId, s.userId, null, formData);
+    const result = await upsertMasterRecord(entity, s, null, formData);
     if (result.ok) revalidatePath(`/masters/${entity}`);
     return result;
   }
@@ -37,7 +38,7 @@ export default async function MasterEntityPage({
     "use server";
     const s = await getSession();
     if (!s) throw new Error("UNAUTHENTICATED");
-    const result = await upsertMasterRecord(entity, s.companyId, s.userId, id, formData);
+    const result = await upsertMasterRecord(entity, s, id, formData);
     if (result.ok) revalidatePath(`/masters/${entity}`);
     return result;
   }
@@ -46,7 +47,7 @@ export default async function MasterEntityPage({
     "use server";
     const s = await getSession();
     if (!s) throw new Error("UNAUTHENTICATED");
-    const result = await deleteMasterRecord(entity, s.companyId, s.userId, id);
+    const result = await deleteMasterRecord(entity, s, id);
     if (result.ok) revalidatePath(`/masters/${entity}`);
     return result;
   }
@@ -62,6 +63,9 @@ export default async function MasterEntityPage({
       createAction={createAction}
       updateAction={updateAction}
       deleteAction={deleteAction}
+      canCreate={hasPermission(session, "MASTERS", "create")}
+      canEdit={hasPermission(session, "MASTERS", "edit")}
+      canDelete={hasPermission(session, "MASTERS", "delete")}
     />
   );
 }

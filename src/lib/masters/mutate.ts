@@ -2,6 +2,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { getMasterDef } from "@/lib/masters/registry";
 import type { FieldDef } from "@/lib/masters/registry";
+import type { SessionContext } from "@/lib/auth";
+import { requirePermission, PermissionDeniedError } from "@/lib/permissions";
 
 function coerceValue(field: FieldDef, raw: FormDataEntryValue | null) {
   if (field.type === "checkbox") return raw === "on" || raw === "true";
@@ -23,13 +25,22 @@ export type MutateResult = { ok: true } | { ok: false; error: string };
 
 export async function upsertMasterRecord(
   key: string,
-  companyId: string,
-  userId: string,
+  session: SessionContext,
   id: string | null,
   formData: FormData
 ): Promise<MutateResult> {
   const def = getMasterDef(key);
   if (!def) return { ok: false, error: "Unknown master." };
+
+  try {
+    requirePermission(session, "MASTERS", id ? "edit" : "create");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  const companyId = session.companyId;
+  const userId = session.userId;
 
   const fields = await def.buildFields(def.companyScoped ? companyId : null);
   const data: Record<string, unknown> = {};
@@ -84,12 +95,21 @@ export async function upsertMasterRecord(
 
 export async function deleteMasterRecord(
   key: string,
-  companyId: string,
-  userId: string,
+  session: SessionContext,
   id: string
 ): Promise<MutateResult> {
   const def = getMasterDef(key);
   if (!def) return { ok: false, error: "Unknown master." };
+
+  try {
+    requirePermission(session, "MASTERS", "delete");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { ok: false, error: err.message };
+    throw err;
+  }
+
+  const companyId = session.companyId;
+  const userId = session.userId;
 
   const delegate = def.delegate as unknown as {
     delete: (args: { where: { id: string } }) => Promise<{ id: string }>;

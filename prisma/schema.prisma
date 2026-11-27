@@ -37,6 +37,8 @@ model Company {
   bookings      Booking[]
   quotations    Quotation[]
   vouchers      Voucher[]
+  chartOfAccounts ChartOfAccount[]
+  glEntries       GLEntry[]
 }
 
 model Branch {
@@ -65,7 +67,8 @@ model Module {
   icon      String?
   sortOrder Int    @default(0)
 
-  userAccess UserModuleAccess[]
+  userAccess      UserModuleAccess[]
+  rolePermissions RolePermission[]
 }
 
 model Role {
@@ -75,10 +78,31 @@ model Role {
   description String?
   createdAt DateTime @default(now())
 
-  company Company @relation(fields: [companyId], references: [id])
-  users   User[]
+  company     Company          @relation(fields: [companyId], references: [id])
+  users       User[]
+  permissions RolePermission[]
 
   @@unique([companyId, name])
+}
+
+// Fine-grained, per-module CRUD permissions for a Role — layered on top of
+// the module dual-listbox (UserModuleAccess), which only gates nav
+// visibility. A user with no roleId is treated as unrestricted (full access
+// to whatever modules they're granted) for backward compatibility with
+// admin-style accounts that predate this model.
+model RolePermission {
+  id         String  @id @default(cuid())
+  roleId     String
+  moduleId   String
+  canView    Boolean @default(true)
+  canCreate  Boolean @default(false)
+  canEdit    Boolean @default(false)
+  canDelete  Boolean @default(false)
+
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, moduleId])
 }
 
 model User {
@@ -807,6 +831,7 @@ model Voucher {
 
   allocationsMade     VoucherAllocation[] @relation("AllocationPaymentVoucher")
   allocationsReceived VoucherAllocation[] @relation("AllocationInvoiceVoucher")
+  glEntries           GLEntry[]
 
   @@unique([companyId, voucherNo])
 }
@@ -845,4 +870,54 @@ model Quotation {
   booking Booking @relation(fields: [bookingId], references: [id])
 
   @@unique([companyId, quoteNo])
+}
+
+// ---------------------------------------------------------------------------
+// Simple GL posting — Chart of Accounts + double-entry journal lines,
+// auto-posted from a Voucher the moment its status becomes POSTED.
+// Confirmed in 01-fresa-analysis-notes.md §4.5 (Data Backup Export) that the
+// real app has full double-entry books (Balance Sheet/P&L/Trial Balance/GL
+// Journal) behind the role-gated Accounts/Settings modules — this is a
+// deliberately simplified version, not a full accounting engine.
+// ---------------------------------------------------------------------------
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+model ChartOfAccount {
+  id        String      @id @default(cuid())
+  companyId String
+  code      String
+  name      String
+  type      AccountType
+  status    Status      @default(ACTIVE)
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  glEntries GLEntry[]
+
+  @@unique([companyId, code])
+}
+
+model GLEntry {
+  id         String   @id @default(cuid())
+  companyId  String
+  voucherId  String
+  accountId  String
+  entryDate  DateTime @default(now())
+  debit      Decimal  @default(0) @db.Decimal(14, 2)
+  credit     Decimal  @default(0) @db.Decimal(14, 2)
+  remarks    String?
+  createdAt  DateTime @default(now())
+
+  company Company        @relation(fields: [companyId], references: [id])
+  voucher Voucher        @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  account ChartOfAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([voucherId])
 }

@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { DetailHeader } from "@/components/detail/DetailHeader";
 import { RecordSidebar } from "@/components/RecordSidebar";
 import { AllocationForm } from "@/components/accounts/AllocationForm";
+import { ChangeStatusForm } from "@/components/accounts/ChangeStatusForm";
 import { jtmCodeFromSlug, VOUCHER_TYPE_LABELS, INVOICE_TYPES, slugFromJtmCode } from "@/lib/documents/voucherTypes";
 import { getOpenInvoices } from "@/lib/accounts/outstanding";
 import { changeVoucherStatus, allocateVoucher, deallocateVoucher } from "../../../actions";
@@ -34,6 +35,7 @@ export default async function VoucherDetailPage({
       costChargeLines: { include: { chargeMaster: true, booking: true } },
       allocationsMade: { include: { invoiceVoucher: true } },
       allocationsReceived: { include: { paymentVoucher: true } },
+      glEntries: { include: { account: true }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!voucher) notFound();
@@ -45,7 +47,7 @@ export default async function VoucherDetailPage({
     : [];
 
   const pathname = `/accounts/vouchers/${type}/${voucher.id}`;
-  const boundChangeStatus = changeVoucherStatus.bind(null, voucher.id);
+  const boundChangeStatus = changeVoucherStatus.bind(null, voucher.id, pathname);
   const boundAllocate = allocateVoucher.bind(null, voucher.id, pathname);
 
   const isPaymentType = jtmCode === "RECEIPT_VOUCHER" || jtmCode === "PAYMENT_VOUCHER";
@@ -169,20 +171,33 @@ export default async function VoucherDetailPage({
             </div>
           )}
 
-          <form action={boundChangeStatus} className="flex items-end gap-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-text-dim">Change Status</label>
-              <select name="status" defaultValue={voucher.status}>
-                <option value="CREATED">Created</option>
-                <option value="APPROVED">Approved</option>
-                <option value="POSTED">Posted</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+          {voucher.glEntries.length > 0 && (
+            <div>
+              <div className="mb-1 text-xs font-semibold uppercase text-text-faint">GL Entries</div>
+              <table className="w-full max-w-md text-left text-sm">
+                <thead className="text-text-faint">
+                  <tr>
+                    <th className="px-2 py-1">Account</th>
+                    <th className="px-2 py-1">Debit</th>
+                    <th className="px-2 py-1">Credit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {voucher.glEntries.map((e) => (
+                    <tr key={e.id} className="border-t border-border-soft text-text">
+                      <td className="px-2 py-1">
+                        {e.account.code} — {e.account.name}
+                      </td>
+                      <td className="px-2 py-1">{Number(e.debit) > 0 ? e.debit.toString() : ""}</td>
+                      <td className="px-2 py-1">{Number(e.credit) > 0 ? e.credit.toString() : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-              Update
-            </button>
-          </form>
+          )}
+
+          <ChangeStatusForm action={boundChangeStatus} currentStatus={voucher.status} />
         </div>
         <RecordSidebar entityType="Voucher" entityId={voucher.id} pathname={pathname} />
       </div>

@@ -178,6 +178,23 @@ async function main() {
     },
   });
 
+  const standardAccounts: { code: string; name: string; type: "ASSET" | "LIABILITY" | "INCOME" | "EXPENSE" }[] = [
+    { code: "AR", name: "Accounts Receivable", type: "ASSET" },
+    { code: "AP", name: "Accounts Payable", type: "LIABILITY" },
+    { code: "SALES", name: "Sales Revenue", type: "INCOME" },
+    { code: "COGS", name: "Cost of Services", type: "EXPENSE" },
+    { code: "CASH", name: "Cash / Bank", type: "ASSET" },
+  ];
+  await Promise.all(
+    standardAccounts.map((a) =>
+      prisma.chartOfAccount.upsert({
+        where: { companyId_code: { companyId: company.id, code: a.code } },
+        update: {},
+        create: { companyId: company.id, ...a },
+      })
+    )
+  );
+
   console.log("Seed complete.");
   console.log(`Company: ${company.name} (${company.code})`);
   console.log("Login: admin / admin123");

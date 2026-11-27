@@ -15,6 +15,9 @@ type Props = {
   createAction: (formData: FormData) => Promise<MutateResult>;
   updateAction: (id: string, formData: FormData) => Promise<MutateResult>;
   deleteAction: (id: string) => Promise<MutateResult>;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 };
 
 export function MasterListClient({
@@ -27,6 +30,9 @@ export function MasterListClient({
   createAction,
   updateAction,
   deleteAction,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -64,12 +70,14 @@ export function MasterListClient({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-semibold text-text">{pluralLabel}</h1>
-        <button
-          onClick={() => setEditingId(null)}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
-        >
-          Create
-        </button>
+        {canCreate && (
+          <button
+            onClick={() => setEditingId(null)}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
+          >
+            Create
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border">
@@ -100,18 +108,22 @@ export function MasterListClient({
                   </td>
                 ))}
                 <td className="px-3 py-2 text-right">
-                  <button
-                    onClick={() => setEditingId(row.id)}
-                    className="mr-3 text-accent hover:underline"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(row.id)}
-                    className="text-danger hover:underline"
-                  >
-                    Delete
-                  </button>
+                  {canEdit && (
+                    <button
+                      onClick={() => setEditingId(row.id)}
+                      className="mr-3 text-accent hover:underline"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      onClick={() => handleDelete(row.id)}
+                      className="text-danger hover:underline"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
