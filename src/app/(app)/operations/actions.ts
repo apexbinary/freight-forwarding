@@ -55,3 +55,56 @@ export async function updateOperationalStatus(bookingId: string, formData: FormD
 
   revalidatePath(`/bookings/${bookingId}`);
 }
+
+function optionalString(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : v;
+}
+
+export async function updateContainerEdiData(containerId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const vgmRaw = formData.get("vgm");
+  const vgmDateRaw = formData.get("vgmDate");
+
+  const fields = {
+    vesselVisit: optionalString(formData, "vesselVisit"),
+    outboundVesselVisit: optionalString(formData, "outboundVesselVisit"),
+    operatorCode: optionalString(formData, "operatorCode"),
+    shippingStatusCode: optionalString(formData, "shippingStatusCode"),
+    loadStatus: optionalString(formData, "loadStatus"),
+    vesselBayLocation: optionalString(formData, "vesselBayLocation"),
+    cfsOperator: optionalString(formData, "cfsOperator"),
+    transitCode: optionalString(formData, "transitCode"),
+    departureMode: optionalString(formData, "departureMode"),
+    declaredSealNumber1: optionalString(formData, "declaredSealNumber1"),
+    declaredSealNumber2: optionalString(formData, "declaredSealNumber2"),
+    declaredSealNumber3: optionalString(formData, "declaredSealNumber3"),
+    temp: optionalString(formData, "temp"),
+    tempUom: optionalString(formData, "tempUom"),
+    imcoClass: optionalString(formData, "imcoClass"),
+    vgm: vgmRaw ? String(vgmRaw) : null,
+    vgmDate: vgmDateRaw ? new Date(String(vgmDateRaw)) : null,
+    vgmParty: optionalString(formData, "vgmParty"),
+    bookingNo: optionalString(formData, "bookingNo"),
+    boxAgentName: optionalString(formData, "boxAgentName"),
+    railOperatorCode: optionalString(formData, "railOperatorCode"),
+  };
+
+  await prisma.containerEdiData.upsert({
+    where: { bookingContainerId: containerId },
+    update: fields,
+    create: { bookingContainerId: containerId, ...fields },
+  });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "ContainerEdiData",
+    entityId: containerId,
+    action: "UPDATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath(`/operations/containers/${containerId}`);
+}

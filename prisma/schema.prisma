@@ -39,6 +39,13 @@ model Company {
   vouchers      Voucher[]
   chartOfAccounts ChartOfAccount[]
   glEntries       GLEntry[]
+  ediFormats      EdiFormat[]
+  ediExports      EdiExport[]
+  employees       Employee[]
+  leaveRequests   LeaveRequest[]
+  salaryPayments  SalaryPayment[]
+  aiExtractionJobs AiExtractionJob[]
+  notificationLogs NotificationLog[]
 }
 
 model Branch {
@@ -129,6 +136,10 @@ model User {
   attachments     Attachment[]
   followUpsCreated  FollowUp[] @relation("FollowUpCreatedBy")
   followUpsAssigned FollowUp[] @relation("FollowUpAssignedTo")
+  ediExports        EdiExport[]
+  leaveDecisions    LeaveRequest[]
+  aiExtractionJobs  AiExtractionJob[]
+  notificationLogs  NotificationLog[]
 
   @@unique([companyId, username])
 }
@@ -233,6 +244,7 @@ model Attachment {
 
   company    Company @relation(fields: [companyId], references: [id])
   uploadedBy User    @relation(fields: [uploadedById], references: [id])
+  aiExtractionFiles AiExtractionFile[]
 
   @@index([entityType, entityId])
 }
@@ -709,6 +721,8 @@ model Booking {
   containers BookingContainer[]
   charges    BookingCharge[]
   quotations Quotation[]
+  ediExports EdiExport[]
+  aiExtractionJobs AiExtractionJob[]
 
   @@unique([companyId, enquiryNo])
 }
@@ -741,6 +755,73 @@ model BookingContainer {
   containerType ContainerType? @relation(fields: [containerTypeId], references: [id])
   commodity     Commodity?     @relation(fields: [commodityId], references: [id])
   activities    ContainerActivity[]
+  ediData       ContainerEdiData?
+}
+
+// Generic container-EDI field set — confirmed via the real app's India IAL
+// EDI screen (01-fresa-analysis-notes.md §4.3): a fixed common core plus
+// generically-typed spare fields, letting one physical record serve many
+// countries' customs EDI variants by mapping different subsets of the same
+// slots per format. Modeled here as typed core fields + a JSON extension
+// slot (the notes' own suggested alternative to ~20 Userdefined* columns).
+model ContainerEdiData {
+  id                   String    @id @default(cuid())
+  bookingContainerId   String    @unique
+  vesselVisit          String?
+  outboundVesselVisit  String?
+  operatorCode         String?
+  shippingStatusCode   String?
+  loadStatus           String?
+  vesselBayLocation    String?
+  cfsOperator          String?
+  transitCode          String?
+  departureMode        String?
+  declaredSealNumber1  String?
+  declaredSealNumber2  String?
+  declaredSealNumber3  String?
+  temp                 String?
+  tempUom              String?
+  imcoClass            String?
+  vgm                  Decimal?  @db.Decimal(12, 2)
+  vgmDate              DateTime?
+  vgmParty             String?
+  bookingNo            String?
+  boxAgentName         String?
+  railOperatorCode     String?
+  extensionData        Json?
+  updatedAt            DateTime  @updatedAt
+
+  bookingContainer BookingContainer @relation(fields: [bookingContainerId], references: [id], onDelete: Cascade)
+}
+
+model EdiFormat {
+  id        String  @id @default(cuid())
+  companyId String
+  code      String
+  name      String
+  country   String?
+  status    Status  @default(ACTIVE)
+
+  company Company    @relation(fields: [companyId], references: [id])
+  exports EdiExport[]
+
+  @@unique([companyId, code])
+}
+
+model EdiExport {
+  id            String    @id @default(cuid())
+  companyId     String
+  bookingId     String
+  ediFormatId   String
+  fileUrl       String
+  generatedById String
+  generatedAt   DateTime  @default(now())
+  remarks       String?
+
+  company     Company   @relation(fields: [companyId], references: [id])
+  booking     Booking   @relation(fields: [bookingId], references: [id])
+  ediFormat   EdiFormat @relation(fields: [ediFormatId], references: [id])
+  generatedBy User      @relation(fields: [generatedById], references: [id])
 }
 
 enum ActivityType {
@@ -920,4 +1001,175 @@ model GLEntry {
 
   @@index([accountId])
   @@index([voucherId])
+}
+
+// ---------------------------------------------------------------------------
+// HR: Employee master, Leave Request workflow, Payroll.
+// Confirmed in 01-fresa-analysis-notes.md §4.4: Employee Master's "Role's"
+// dual-listbox is literally where module permissions get assigned (already
+// modeled via UserModuleAccess/RolePermission); Leave Request has a full
+// workflow; Pay Roll disbursement "posts through the same generic Voucher
+// engine" — NOT reproduced here on purpose: Voucher.orgId is a required FK
+// to Organization, and loosening it to serve Employee-as-payee too would
+// ripple into AR/AP reporting and voucher display across the whole Accounts
+// module for one feature. SalaryPayment is its own simple record instead —
+// a deliberate scope/risk tradeoff, not an oversight.
+// ---------------------------------------------------------------------------
+
+model Employee {
+  id             String   @id @default(cuid())
+  companyId      String
+  employeeCode   String
+  name           String
+  designation    String?
+  department     String?
+  email          String?
+  phone          String?
+  joiningDate    DateTime?
+  monthlySalary  Decimal? @db.Decimal(12, 2)
+  status         Status   @default(ACTIVE)
+
+  company        Company         @relation(fields: [companyId], references: [id])
+  leaveRequests  LeaveRequest[]
+  salaryPayments SalaryPayment[]
+
+  @@unique([companyId, employeeCode])
+}
+
+enum LeaveType {
+  CASUAL
+  SICK
+  EARNED
+  UNPAID
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  companyId    String
+  employeeId   String
+  leaveType    LeaveType
+  fromDate     DateTime
+  toDate       DateTime
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  appliedAt    DateTime    @default(now())
+  decidedById  String?
+  decidedAt    DateTime?
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decidedBy User?    @relation(fields: [decidedById], references: [id])
+}
+
+enum SalaryPaymentStatus {
+  PENDING
+  PAID
+}
+
+model SalaryPayment {
+  id        String              @id @default(cuid())
+  companyId String
+  employeeId String
+  month     DateTime
+  amount    Decimal             @db.Decimal(12, 2)
+  status    SalaryPaymentStatus @default(PENDING)
+  paidDate  DateTime?
+  remarks   String?
+  createdAt DateTime            @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, month])
+}
+
+// ---------------------------------------------------------------------------
+// AI document extraction — data model + upload UI only. 01-fresa-analysis-
+// notes.md §1 confirms 3 distinct real upload shapes (single-file with a
+// provider choice, fixed-2-slot comparison, N-file comparison), but this
+// clone has no LLM API credentials configured, so there is deliberately no
+// real extraction call here — uploaded files land as Attachments and the
+// "extracted" content is a manual-entry field the user fills in themselves,
+// clearly labeled as such rather than faking AI output.
+// ---------------------------------------------------------------------------
+
+enum AiExtractionKind {
+  SINGLE_FILE
+  TWO_FILE_COMPARE
+  N_FILE_COMPARE
+}
+
+enum AiProvider {
+  CHATGPT
+  GEMINI
+}
+
+model AiExtractionJob {
+  id           String           @id @default(cuid())
+  companyId    String
+  bookingId    String
+  kind         AiExtractionKind
+  provider     AiProvider?
+  query        String?
+  manualNotes  String?
+  createdById  String
+  createdAt    DateTime         @default(now())
+
+  company   Company              @relation(fields: [companyId], references: [id])
+  booking   Booking              @relation(fields: [bookingId], references: [id])
+  createdBy User                 @relation(fields: [createdById], references: [id])
+  files     AiExtractionFile[]
+}
+
+model AiExtractionFile {
+  id           String @id @default(cuid())
+  jobId        String
+  attachmentId String
+  slot         Int
+
+  job        AiExtractionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  attachment Attachment      @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Notification log — generic polymorphic (same entityType/entityId pattern
+// as Comment/Attachment/FollowUp), surfaced as a sidebar section. Confirmed
+// real-app touchpoint: the KPI dialog's per-milestone WhatsApp/Send Email
+// actions (01-fresa-analysis-notes.md §7). No WhatsApp Business API or email
+// provider is configured in this environment, so every row here is a stub
+// — recorded as STUBBED, never actually dispatched. Wiring a real provider
+// later just means adding a send call where the STUBBED status is set.
+// ---------------------------------------------------------------------------
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  STUBBED
+}
+
+model NotificationLog {
+  id         String              @id @default(cuid())
+  companyId  String
+  entityType String
+  entityId   String
+  channel    NotificationChannel
+  recipient  String
+  message    String
+  status     NotificationStatus  @default(STUBBED)
+  sentById   String
+  createdAt  DateTime            @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  sentBy  User    @relation(fields: [sentById], references: [id])
+
+  @@index([entityType, entityId])
 }

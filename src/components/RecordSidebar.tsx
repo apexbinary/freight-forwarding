@@ -1,4 +1,4 @@
-import { getSidebarData, addComment, addAttachment, addFollowUp } from "@/lib/sidebar";
+import { getSidebarData, addComment, addAttachment, addFollowUp, sendNotification } from "@/lib/sidebar";
 
 export async function RecordSidebar({
   entityType,
@@ -9,11 +9,12 @@ export async function RecordSidebar({
   entityId: string;
   pathname: string;
 }) {
-  const { comments, attachments, followUps, history } = await getSidebarData(entityType, entityId);
+  const { comments, attachments, followUps, notifications, history } = await getSidebarData(entityType, entityId);
 
   const boundAddComment = addComment.bind(null, entityType, entityId, pathname);
   const boundAddAttachment = addAttachment.bind(null, entityType, entityId, pathname);
   const boundAddFollowUp = addFollowUp.bind(null, entityType, entityId, pathname);
+  const boundSendNotification = sendNotification.bind(null, entityType, entityId, pathname);
 
   return (
     <aside className="w-full shrink-0 space-y-6 lg:w-72">
@@ -85,6 +86,34 @@ export async function RecordSidebar({
             <li key={f.id} className="text-text">
               {f.dueDate.toLocaleDateString()} — {f.remarks ?? "—"}{" "}
               <span className="text-text-faint">({f.status})</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-xs font-semibold uppercase text-text-faint">Notifications</h3>
+        <p className="mb-2 text-xs text-text-faint">
+          No WhatsApp/email provider configured — this records intent only, nothing is actually sent.
+        </p>
+        <form action={boundSendNotification} className="mb-2 flex flex-col gap-2">
+          <select name="channel" defaultValue="WHATSAPP">
+            <option value="WHATSAPP">WhatsApp</option>
+            <option value="EMAIL">Email</option>
+          </select>
+          <input name="recipient" placeholder="Phone / email" />
+          <div className="flex gap-2">
+            <input name="message" placeholder="Message" className="flex-1" />
+            <button type="submit" className="rounded-md bg-accent px-2 text-sm text-white">
+              +
+            </button>
+          </div>
+        </form>
+        <ul className="space-y-1 text-sm">
+          {notifications.length === 0 && <li className="text-text-faint">No notifications yet.</li>}
+          {notifications.map((n) => (
+            <li key={n.id} className="text-text">
+              <span className="text-text-faint">[{n.channel} · stub]</span> {n.recipient}: {n.message}
             </li>
           ))}
         </ul>

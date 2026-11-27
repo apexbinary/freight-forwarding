@@ -76,6 +76,16 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
         status: r.status,
       }));
     }
+    case "edi-formats": {
+      const rows = await prisma.ediFormat.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        country: r.country ?? null,
+        status: r.status,
+      }));
+    }
     case "vessels": {
       const rows = await prisma.vessel.findMany({ where: { companyId }, orderBy: { name: "asc" } });
       return rows.map((r) => ({
@@ -100,6 +110,17 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
         podName: r.pod.code,
         etd: fmtDate(r.etd),
         eta: fmtDate(r.eta),
+      }));
+    }
+    case "employees": {
+      const rows = await prisma.employee.findMany({ where: { companyId }, orderBy: { employeeCode: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        employeeCode: r.employeeCode,
+        name: r.name,
+        designation: r.designation ?? null,
+        department: r.department ?? null,
+        status: r.status,
       }));
     }
     default:
@@ -154,6 +175,11 @@ export async function listMasterRawRecords(
       for (const r of rows) out[r.id] = { ...r };
       break;
     }
+    case "edi-formats": {
+      const rows = await prisma.ediFormat.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
     case "vessels": {
       const rows = await prisma.vessel.findMany({ where: { companyId } });
       for (const r of rows) out[r.id] = { ...r };
@@ -162,6 +188,16 @@ export async function listMasterRawRecords(
     case "voyages": {
       const rows = await prisma.voyage.findMany({ where: { vessel: { companyId } } });
       for (const r of rows) out[r.id] = { ...r, etd: fmtDate(r.etd), eta: fmtDate(r.eta) };
+      break;
+    }
+    case "employees": {
+      const rows = await prisma.employee.findMany({ where: { companyId } });
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          joiningDate: fmtDate(r.joiningDate),
+          monthlySalary: r.monthlySalary?.toString() ?? null,
+        };
       break;
     }
   }
@@ -189,12 +225,19 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       return prisma.chargeMaster.findUnique({ where: { id } });
     case "chart-of-accounts":
       return prisma.chartOfAccount.findUnique({ where: { id } });
+    case "edi-formats":
+      return prisma.ediFormat.findUnique({ where: { id } });
     case "vessels":
       return prisma.vessel.findUnique({ where: { id } });
     case "voyages": {
       const r = await prisma.voyage.findUnique({ where: { id } });
       if (!r) return null;
       return { ...r, etd: fmtDate(r.etd), eta: fmtDate(r.eta) };
+    }
+    case "employees": {
+      const r = await prisma.employee.findUnique({ where: { id } });
+      if (!r) return null;
+      return { ...r, joiningDate: fmtDate(r.joiningDate), monthlySalary: r.monthlySalary?.toString() ?? null };
     }
     default:
       return null;

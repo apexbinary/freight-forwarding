@@ -10,7 +10,7 @@ import { getSession } from "@/lib/auth";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB
 
 export async function getSidebarData(entityType: string, entityId: string) {
-  const [comments, attachments, followUps, history] = await Promise.all([
+  const [comments, attachments, followUps, notifications, history] = await Promise.all([
     prisma.comment.findMany({
       where: { entityType, entityId },
       include: { user: true },
@@ -25,6 +25,11 @@ export async function getSidebarData(entityType: string, entityId: string) {
       include: { assignedTo: true },
       orderBy: { dueDate: "asc" },
     }),
+    prisma.notificationLog.findMany({
+      where: { entityType, entityId },
+      include: { sentBy: true },
+      orderBy: { createdAt: "desc" },
+    }),
     prisma.auditLog.findMany({
       where: { entityType, entityId },
       include: { changedBy: true },
@@ -33,7 +38,7 @@ export async function getSidebarData(entityType: string, entityId: string) {
     }),
   ]);
 
-  return { comments, attachments, followUps, history };
+  return { comments, attachments, followUps, notifications, history };
 }
 
 export async function addComment(
@@ -103,6 +108,37 @@ export async function addAttachment(
   } else {
     return;
   }
+
+  revalidatePath(pathname);
+}
+
+export async function sendNotification(
+  entityType: string,
+  entityId: string,
+  pathname: string,
+  formData: FormData
+) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const channel = String(formData.get("channel") ?? "");
+  const recipient = String(formData.get("recipient") ?? "").trim();
+  const message = String(formData.get("message") ?? "").trim();
+  if (!channel || !recipient || !message) return;
+
+  // No WhatsApp Business API / email provider is configured in this
+  // environment — this records intent only, it never actually sends.
+  await prisma.notificationLog.create({
+    data: {
+      companyId: session.companyId,
+      entityType,
+      entityId,
+      channel: channel as "WHATSAPP" | "EMAIL",
+      recipient,
+      message,
+      sentById: session.userId,
+    },
+  });
 
   revalidatePath(pathname);
 }

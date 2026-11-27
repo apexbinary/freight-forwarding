@@ -15,6 +15,7 @@ import {
   attachShipment,
   detachShipment,
   generateProrate,
+  generateEdi,
 } from "../actions";
 import { updateOperationalStatus } from "../../operations/actions";
 
@@ -44,11 +45,12 @@ export default async function BookingDetailPage({
       quotations: true,
       parentBooking: true,
       childShipments: { include: { clientOrg: true } },
+      ediExports: { include: { ediFormat: true, generatedBy: true }, orderBy: { generatedAt: "desc" } },
     },
   });
   if (!booking) notFound();
 
-  const [organizations, locations, vessels, voyages, containerTypes, commodities, chargeMasters, currencies, eligibleShipments] =
+  const [organizations, locations, vessels, voyages, containerTypes, commodities, chargeMasters, currencies, eligibleShipments, ediFormats] =
     await Promise.all([
       prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
       prisma.location.findMany({ orderBy: { code: "asc" } }),
@@ -69,6 +71,7 @@ export default async function BookingDetailPage({
             include: { clientOrg: true },
           })
         : Promise.resolve([]),
+      prisma.ediFormat.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { code: "asc" } }),
     ]);
 
   const boundUpdateHeader = updateBookingHeader.bind(null, booking.id);
@@ -82,6 +85,7 @@ export default async function BookingDetailPage({
   const boundAttachShipment = attachShipment.bind(null, booking.id);
   const boundDetachShipment = detachShipment.bind(null, booking.id);
   const boundGenerateProrate = generateProrate.bind(null, booking.id);
+  const boundGenerateEdi = generateEdi.bind(null, booking.id);
 
   const title = booking.jobNo ?? booking.shipmentNo ?? booking.enquiryNo;
   const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
@@ -418,6 +422,39 @@ export default async function BookingDetailPage({
     </div>
   );
 
+  const ediTab = (
+    <div>
+      <form action={boundGenerateEdi} className="mb-4 flex max-w-xl gap-2">
+        <select name="ediFormatId" required defaultValue="" className="flex-1">
+          <option value="" disabled>
+            {ediFormats.length === 0 ? "No EDI formats set up (Masters → EDI Formats)" : "Select EDI format…"}
+          </option>
+          {ediFormats.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
+          Generate EDI
+        </button>
+      </form>
+      <ul className="space-y-1 text-sm">
+        {booking.ediExports.length === 0 && <li className="text-text-faint">No EDI files generated yet.</li>}
+        {booking.ediExports.map((e) => (
+          <li key={e.id} className="text-text">
+            <a href={e.fileUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+              {e.ediFormat.name}
+            </a>{" "}
+            <span className="text-text-faint">
+              — {e.generatedAt.toLocaleString()} by {e.generatedBy.displayName}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   const quotationsTab = (
     <ul className="space-y-1 text-sm">
       {booking.quotations.length === 0 && <li className="text-text-faint">No quotations yet.</li>}
@@ -541,6 +578,7 @@ export default async function BookingDetailPage({
               { key: "charges", label: "Costing", content: chargesTab },
               { key: "quotations", label: "Quote List", content: quotationsTab },
               ...(booking.jobNo ? [{ key: "shipments", label: "Shipments", content: shipmentsTab }] : []),
+              ...(booking.jobNo ? [{ key: "edi", label: "EDI", content: ediTab }] : []),
             ]}
           />
         </div>

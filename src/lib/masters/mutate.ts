@@ -33,7 +33,7 @@ export async function upsertMasterRecord(
   if (!def) return { ok: false, error: "Unknown master." };
 
   try {
-    requirePermission(session, "MASTERS", id ? "edit" : "create");
+    requirePermission(session, def.moduleCode ?? "MASTERS", id ? "edit" : "create");
   } catch (err) {
     if (err instanceof PermissionDeniedError) return { ok: false, error: err.message };
     throw err;
@@ -102,7 +102,7 @@ export async function deleteMasterRecord(
   if (!def) return { ok: false, error: "Unknown master." };
 
   try {
-    requirePermission(session, "MASTERS", "delete");
+    requirePermission(session, def.moduleCode ?? "MASTERS", "delete");
   } catch (err) {
     if (err instanceof PermissionDeniedError) return { ok: false, error: err.message };
     throw err;

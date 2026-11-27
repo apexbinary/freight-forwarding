@@ -195,6 +195,37 @@ async function main() {
     )
   );
 
+  const ediFormats = [
+    { code: "AGENT100", name: "Agent EDI File 100", country: null },
+    { code: "AGENT110", name: "Agent EDI File 110", country: null },
+    { code: "AGENT120", name: "Agent EDI File 120", country: null },
+    { code: "AGENT130", name: "Agent EDI File 130", country: null },
+    { code: "IAL_INDIA", name: "CCTL IAL EDI - India", country: "India" },
+  ];
+  await Promise.all(
+    ediFormats.map((f) =>
+      prisma.ediFormat.upsert({
+        where: { companyId_code: { companyId: company.id, code: f.code } },
+        update: {},
+        create: { companyId: company.id, ...f },
+      })
+    )
+  );
+
+  const employees = [
+    { employeeCode: "EMP001", name: "Priya Nair", designation: "Operations Executive", department: "Sea Export FCL", monthlySalary: "45000.00" },
+    { employeeCode: "EMP002", name: "Arjun Mehta", designation: "Accounts Executive", department: "Accounts", monthlySalary: "40000.00" },
+  ];
+  await Promise.all(
+    employees.map((e) =>
+      prisma.employee.upsert({
+        where: { companyId_employeeCode: { companyId: company.id, employeeCode: e.employeeCode } },
+        update: {},
+        create: { companyId: company.id, ...e, joiningDate: new Date("2026-01-15") },
+      })
+    )
+  );
+
   console.log("Seed complete.");
   console.log(`Company: ${company.name} (${company.code})`);
   console.log("Login: admin / admin123");

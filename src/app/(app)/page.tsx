@@ -11,6 +11,7 @@ const MODULE_HREF: Record<string, string> = {
   OPERATIONS: "/operations",
   MANAGEMENT: "/management",
   ADMINISTRATOR: "/administrator",
+  HR: "/hr",
 };
 
 export default async function HomePage() {

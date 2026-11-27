@@ -45,5 +45,8 @@ next-env.d.ts
 # user-uploaded attachments (local disk storage, not for version control)
 /public/uploads
 
+# generated EDI export files
+/public/exports
+
 # raw browser-automation scratch from analyzing the reference app — not for publishing
 /.playwright-mcp

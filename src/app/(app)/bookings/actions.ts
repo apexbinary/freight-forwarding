@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { nextEnquiryNo, nextShipmentNo, nextJobNo, nextQuoteNo } from "@/lib/documents/numbering";
+import { buildEdiCsv } from "@/lib/documents/edi";
 import type { Department, PartyType } from "@/generated/prisma/client";
 
 function optionalString(formData: FormData, name: string) {
@@ -326,4 +329,78 @@ export async function detachShipment(jobBookingId: string, shipmentId: string) {
   });
 
   revalidatePath(`/bookings/${jobBookingId}`);
+}
+
+export async function generateEdi(bookingId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const ediFormatId = String(formData.get("ediFormatId") ?? "");
+  if (!ediFormatId) return;
+
+  const [booking, ediFormat] = await Promise.all([
+    prisma.booking.findFirst({
+      where: { id: bookingId, companyId: session.companyId },
+      include: { containers: { include: { containerType: true, ediData: true } } },
+    }),
+    prisma.ediFormat.findFirst({ where: { id: ediFormatId, companyId: session.companyId } }),
+  ]);
+  if (!booking || !ediFormat) return;
+
+  const csv = buildEdiCsv(
+    booking.containers.map((c) => ({
+      containerNo: c.containerNo,
+      sealNo: c.sealNo,
+      isoCode: c.containerType?.isoCode ?? null,
+      pcs: c.pcs,
+      grossWeight: c.grossWeight?.toString() ?? null,
+      vesselVisit: c.ediData?.vesselVisit ?? null,
+      outboundVesselVisit: c.ediData?.outboundVesselVisit ?? null,
+      operatorCode: c.ediData?.operatorCode ?? null,
+      shippingStatusCode: c.ediData?.shippingStatusCode ?? null,
+      loadStatus: c.ediData?.loadStatus ?? null,
+      vesselBayLocation: c.ediData?.vesselBayLocation ?? null,
+      cfsOperator: c.ediData?.cfsOperator ?? null,
+      transitCode: c.ediData?.transitCode ?? null,
+      departureMode: c.ediData?.departureMode ?? null,
+      declaredSealNumber1: c.ediData?.declaredSealNumber1 ?? null,
+      declaredSealNumber2: c.ediData?.declaredSealNumber2 ?? null,
+      declaredSealNumber3: c.ediData?.declaredSealNumber3 ?? null,
+      temp: c.ediData?.temp ?? null,
+      tempUom: c.ediData?.tempUom ?? null,
+      imcoClass: c.ediData?.imcoClass ?? null,
+      vgm: c.ediData?.vgm?.toString() ?? null,
+      vgmDate: c.ediData?.vgmDate?.toISOString().slice(0, 10) ?? null,
+      vgmParty: c.ediData?.vgmParty ?? null,
+      bookingNo: c.ediData?.bookingNo ?? booking.jobNo ?? booking.shipmentNo ?? booking.enquiryNo,
+      boxAgentName: c.ediData?.boxAgentName ?? null,
+      railOperatorCode: c.ediData?.railOperatorCode ?? null,
+    }))
+  );
+
+  const fileName = `${Date.now()}-${ediFormat.code}.csv`;
+  const dir = path.join(process.cwd(), "public", "exports", "edi", bookingId);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, fileName), csv, "utf-8");
+
+  const ediExport = await prisma.ediExport.create({
+    data: {
+      companyId: session.companyId,
+      bookingId,
+      ediFormatId,
+      fileUrl: `/exports/edi/${bookingId}/${fileName}`,
+      generatedById: session.userId,
+    },
+  });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "Booking",
+    entityId: bookingId,
+    action: "UPDATE",
+    changedById: session.userId,
+    remarks: `Generated EDI (${ediFormat.name}): ${ediExport.fileUrl}`,
+  });
+
+  revalidatePath(`/bookings/${bookingId}`);
 }

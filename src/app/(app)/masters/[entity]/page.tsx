@@ -63,9 +63,9 @@ export default async function MasterEntityPage({
       createAction={createAction}
       updateAction={updateAction}
       deleteAction={deleteAction}
-      canCreate={hasPermission(session, "MASTERS", "create")}
-      canEdit={hasPermission(session, "MASTERS", "edit")}
-      canDelete={hasPermission(session, "MASTERS", "delete")}
+      canCreate={hasPermission(session, def.moduleCode ?? "MASTERS", "create")}
+      canEdit={hasPermission(session, def.moduleCode ?? "MASTERS", "edit")}
+      canDelete={hasPermission(session, def.moduleCode ?? "MASTERS", "delete")}
     />
   );
 }

@@ -22,6 +22,7 @@ export type MasterDef = {
   columns: ColumnDef[];
   buildFields: (companyId: string | null) => Promise<FieldDef[]>;
   delegate: unknown; // actual Prisma delegate; cast to a narrow shape at call sites
+  moduleCode?: string; // permission-check module; defaults to "MASTERS"
 };
 
 const STATUS_OPTIONS: FieldOption[] = [
@@ -249,6 +250,25 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
     ],
     delegate: prisma.chartOfAccount,
   },
+  "edi-formats": {
+    key: "edi-formats",
+    label: "EDI Format",
+    pluralLabel: "EDI Formats",
+    companyScoped: true,
+    columns: [
+      { key: "code", label: "Code" },
+      { key: "name", label: "Name" },
+      { key: "country", label: "Country" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async () => [
+      { name: "code", label: "Code", type: "text", required: true },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "country", label: "Country", type: "text" },
+      { name: "status", label: "Status", type: "select", options: STATUS_OPTIONS },
+    ],
+    delegate: prisma.ediFormat,
+  },
   vessels: {
     key: "vessels",
     label: "Vessel",
@@ -290,6 +310,32 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
       { name: "eta", label: "ETA", type: "date" },
     ],
     delegate: prisma.voyage,
+  },
+  employees: {
+    key: "employees",
+    label: "Employee",
+    pluralLabel: "Employees",
+    companyScoped: true,
+    moduleCode: "HR",
+    columns: [
+      { key: "employeeCode", label: "Code" },
+      { key: "name", label: "Name" },
+      { key: "designation", label: "Designation" },
+      { key: "department", label: "Department" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async () => [
+      { name: "employeeCode", label: "Employee Code", type: "text", required: true },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "designation", label: "Designation", type: "text" },
+      { name: "department", label: "Department", type: "text" },
+      { name: "email", label: "Email", type: "text" },
+      { name: "phone", label: "Phone", type: "text" },
+      { name: "joiningDate", label: "Joining Date", type: "date" },
+      { name: "monthlySalary", label: "Monthly Salary", type: "decimal" },
+      { name: "status", label: "Status", type: "select", options: STATUS_OPTIONS },
+    ],
+    delegate: prisma.employee,
   },
 };
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { addContainerActivity } from "../../actions";
+import { addContainerActivity, updateContainerEdiData } from "../../actions";
 
 const ACTIVITY_TYPES = [
   "EXPORT_CARGO_RECEIPT",
@@ -27,11 +27,15 @@ export default async function ContainerDetailPage({
       containerType: true,
       commodity: true,
       activities: { orderBy: { activityDate: "desc" } },
+      ediData: true,
     },
   });
   if (!container) notFound();
 
   const boundAddActivity = addContainerActivity.bind(null, container.id);
+  const boundUpdateEdiData = updateContainerEdiData.bind(null, container.id);
+  const edi = container.ediData;
+  const fmtDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 
   return (
     <div>
@@ -91,7 +95,7 @@ export default async function ContainerDetailPage({
         </button>
       </form>
 
-      <ul className="max-w-2xl space-y-1 text-sm">
+      <ul className="mb-8 max-w-2xl space-y-1 text-sm">
         {container.activities.length === 0 && <li className="text-text-faint">No activities logged yet.</li>}
         {container.activities.map((a) => (
           <li key={a.id} className="rounded-md border border-border-soft bg-bg-1 p-2 text-text">
@@ -100,6 +104,38 @@ export default async function ContainerDetailPage({
           </li>
         ))}
       </ul>
+
+      <h2 className="mb-2 text-sm font-semibold text-text">EDI Data</h2>
+      <p className="mb-2 text-xs text-text-faint">
+        The generic container-EDI field set (confirmed via the real app&apos;s India IAL screen) — feeds the Generate
+        EDI action on this container&apos;s booking.
+      </p>
+      <form action={boundUpdateEdiData} className="grid max-w-3xl grid-cols-3 gap-2">
+        <input name="vesselVisit" placeholder="Vessel Visit" defaultValue={edi?.vesselVisit ?? ""} />
+        <input name="outboundVesselVisit" placeholder="Outbound Vessel Visit" defaultValue={edi?.outboundVesselVisit ?? ""} />
+        <input name="operatorCode" placeholder="Operator Code" defaultValue={edi?.operatorCode ?? ""} />
+        <input name="shippingStatusCode" placeholder="Shipping Status Code" defaultValue={edi?.shippingStatusCode ?? ""} />
+        <input name="loadStatus" placeholder="Load Status" defaultValue={edi?.loadStatus ?? ""} />
+        <input name="vesselBayLocation" placeholder="Vessel Bay Location" defaultValue={edi?.vesselBayLocation ?? ""} />
+        <input name="cfsOperator" placeholder="CFS Operator" defaultValue={edi?.cfsOperator ?? ""} />
+        <input name="transitCode" placeholder="Transit Code" defaultValue={edi?.transitCode ?? ""} />
+        <input name="departureMode" placeholder="Departure Mode" defaultValue={edi?.departureMode ?? ""} />
+        <input name="declaredSealNumber1" placeholder="Declared Seal No. 1" defaultValue={edi?.declaredSealNumber1 ?? ""} />
+        <input name="declaredSealNumber2" placeholder="Declared Seal No. 2" defaultValue={edi?.declaredSealNumber2 ?? ""} />
+        <input name="declaredSealNumber3" placeholder="Declared Seal No. 3" defaultValue={edi?.declaredSealNumber3 ?? ""} />
+        <input name="temp" placeholder="Temp" defaultValue={edi?.temp ?? ""} />
+        <input name="tempUom" placeholder="Temp UOM" defaultValue={edi?.tempUom ?? ""} />
+        <input name="imcoClass" placeholder="IMCO Class" defaultValue={edi?.imcoClass ?? ""} />
+        <input name="vgm" type="number" step="0.01" placeholder="VGM" defaultValue={edi?.vgm?.toString() ?? ""} />
+        <input name="vgmDate" type="date" placeholder="VGM Date" defaultValue={fmtDate(edi?.vgmDate)} />
+        <input name="vgmParty" placeholder="VGM Party" defaultValue={edi?.vgmParty ?? ""} />
+        <input name="bookingNo" placeholder="Booking No." defaultValue={edi?.bookingNo ?? ""} />
+        <input name="boxAgentName" placeholder="Box Agent Name" defaultValue={edi?.boxAgentName ?? ""} />
+        <input name="railOperatorCode" placeholder="Rail Operator Code" defaultValue={edi?.railOperatorCode ?? ""} />
+        <button type="submit" className="col-span-3 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white">
+          Save EDI Data
+        </button>
+      </form>
     </div>
   );
 }
