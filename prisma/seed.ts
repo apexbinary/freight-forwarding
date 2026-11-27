@@ -1,0 +1,195 @@
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client";
+import bcrypt from "bcryptjs";
+
+const adapter = new PrismaPg(process.env.DATABASE_URL!);
+const prisma = new PrismaClient({ adapter });
+
+const MODULES = [
+  { code: "CUSTOMER_SERVICE", name: "Customer Service", sortOrder: 1 },
+  { code: "OPERATIONS", name: "Operations", sortOrder: 2 },
+  { code: "DOCUMENTATION", name: "Documentation", sortOrder: 3 },
+  { code: "HR", name: "HR", sortOrder: 4 },
+  { code: "MANAGEMENT", name: "Management", sortOrder: 5 },
+  { code: "MASTERS", name: "Masters", sortOrder: 6 },
+  { code: "QUOTATION", name: "Quotations", sortOrder: 7 },
+  { code: "SALES", name: "Sales", sortOrder: 8 },
+  { code: "ACCOUNTS", name: "Accounts", sortOrder: 9 },
+  { code: "SETTINGS", name: "Settings", sortOrder: 10 },
+  { code: "ADMINISTRATOR", name: "Administrator", sortOrder: 11 },
+];
+
+async function main() {
+  const company = await prisma.company.upsert({
+    where: { code: "DEMO" },
+    update: {},
+    create: { code: "DEMO", name: "Demo Freight Forwarding Co." },
+  });
+
+  const branch = await prisma.branch.upsert({
+    where: { companyId_code: { companyId: company.id, code: "HQ" } },
+    update: {},
+    create: { companyId: company.id, code: "HQ", name: "Head Office" },
+  });
+
+  for (const m of MODULES) {
+    await prisma.module.upsert({
+      where: { code: m.code },
+      update: { name: m.name, sortOrder: m.sortOrder },
+      create: m,
+    });
+  }
+  const allModules = await prisma.module.findMany();
+
+  const passwordHash = await bcrypt.hash("admin123", 10);
+  const admin = await prisma.user.upsert({
+    where: { companyId_username: { companyId: company.id, username: "admin" } },
+    update: {},
+    create: {
+      companyId: company.id,
+      defaultBranchId: branch.id,
+      username: "admin",
+      displayName: "Administrator",
+      email: "admin@demo-ffw.local",
+      passwordHash,
+    },
+  });
+
+  for (const m of allModules) {
+    await prisma.userModuleAccess.upsert({
+      where: { userId_moduleId: { userId: admin.id, moduleId: m.id } },
+      update: {},
+      create: { userId: admin.id, moduleId: m.id },
+    });
+  }
+
+  // --- Global reference masters ---
+  const countries = await Promise.all(
+    [
+      { iso2: "IN", iso3: "IND", name: "India" },
+      { iso2: "AE", iso3: "ARE", name: "United Arab Emirates" },
+      { iso2: "US", iso3: "USA", name: "United States" },
+      { iso2: "SG", iso3: "SGP", name: "Singapore" },
+    ].map((c) =>
+      prisma.country.upsert({ where: { iso2: c.iso2 }, update: {}, create: c })
+    )
+  );
+  const [india, uae, usa, singapore] = countries;
+
+  const mumbai =
+    (await prisma.city.findFirst({ where: { name: "Mumbai", countryId: india.id } })) ??
+    (await prisma.city.create({ data: { name: "Mumbai", countryId: india.id, stateCode: "MH" } }));
+  const dubai =
+    (await prisma.city.findFirst({ where: { name: "Dubai", countryId: uae.id } })) ??
+    (await prisma.city.create({ data: { name: "Dubai", countryId: uae.id } }));
+
+  const currencies = await Promise.all(
+    [
+      { code: "USD", name: "US Dollar", symbol: "$" },
+      { code: "INR", name: "Indian Rupee", symbol: "₹" },
+      { code: "AED", name: "UAE Dirham", symbol: "د.إ" },
+    ].map((c) => prisma.currency.upsert({ where: { code: c.code }, update: {}, create: c }))
+  );
+  const [usd] = currencies;
+
+  await Promise.all(
+    [
+      { isoCode: "20GP", name: "20ft General Purpose", teu: "1.0", group: "DRY" },
+      { isoCode: "40GP", name: "40ft General Purpose", teu: "2.0", group: "DRY" },
+      { isoCode: "40HC", name: "40ft High Cube", teu: "2.0", group: "DRY" },
+      { isoCode: "20RF", name: "20ft Reefer", teu: "1.0", group: "REEFER" },
+    ].map((c) =>
+      prisma.containerType.upsert({
+        where: { isoCode: c.isoCode },
+        update: {},
+        create: c,
+      })
+    )
+  );
+
+  const jnpt = await prisma.location.upsert({
+    where: { type_code: { type: "SEAPORT", code: "INNSA" } },
+    update: {},
+    create: { type: "SEAPORT", code: "INNSA", name: "Nhava Sheva (JNPT)", countryId: india.id, cityId: mumbai.id },
+  });
+  const jebelAli = await prisma.location.upsert({
+    where: { type_code: { type: "SEAPORT", code: "AEJEA" } },
+    update: {},
+    create: { type: "SEAPORT", code: "AEJEA", name: "Jebel Ali", countryId: uae.id, cityId: dubai.id },
+  });
+  await prisma.location.upsert({
+    where: { type_code: { type: "AIRPORT", code: "BOM" } },
+    update: {},
+    create: { type: "AIRPORT", code: "BOM", name: "Chhatrapati Shivaji Maharaj Intl", countryId: india.id, cityId: mumbai.id },
+  });
+
+  // --- Tenant-managed masters ---
+  const org = await prisma.organization.upsert({
+    where: { companyId_code: { companyId: company.id, code: "CUST001" } },
+    update: {},
+    create: {
+      companyId: company.id,
+      code: "CUST001",
+      name: "Acme Global Traders",
+      primaryType: "Importer/Exporter",
+      email: "ops@acmeglobal.example",
+      countryId: india.id,
+      cityId: mumbai.id,
+      categories: { create: [{ category: "CLIENT" }] },
+      addresses: { create: [{ type: "PRIMARY", line1: "Plot 12, MIDC", stateCode: "MH", pinCode: "400701" }] },
+      contacts: { create: [{ name: "Rahul Shah", designation: "Logistics Manager", email: "rahul@acmeglobal.example", isPrimary: true }] },
+    },
+  });
+  await prisma.organizationAccount.upsert({
+    where: { organizationId_branchId_currencyId: { organizationId: org.id, branchId: branch.id, currencyId: usd.id } },
+    update: {},
+    create: { organizationId: org.id, branchId: branch.id, currencyId: usd.id, coaCode: "AR-CUST001-USD" },
+  });
+
+  await prisma.commodity.upsert({
+    where: { companyId_description: { companyId: company.id, description: "General Cargo" } },
+    update: {},
+    create: { companyId: company.id, description: "General Cargo", hsCode: "9999.00", category: "General" },
+  });
+
+  await prisma.chargeMaster.upsert({
+    where: { companyId_code: { companyId: company.id, code: "OFR" } },
+    update: {},
+    create: { companyId: company.id, code: "OFR", name: "Ocean Freight", basis: "PER_CONTAINER", defaultCurrencyId: usd.id },
+  });
+
+  const vessel =
+    (await prisma.vessel.findFirst({ where: { companyId: company.id, name: "MSC AURORA" } })) ??
+    (await prisma.vessel.create({
+      data: { companyId: company.id, name: "MSC AURORA", imoNumber: "9876543", flag: "Panama" },
+    }));
+
+  await prisma.voyage.upsert({
+    where: { vesselId_voyageNo: { vesselId: vessel.id, voyageNo: "026W" } },
+    update: {},
+    create: {
+      vesselId: vessel.id,
+      voyageNo: "026W",
+      polId: jnpt.id,
+      podId: jebelAli.id,
+      etd: new Date("2026-12-05"),
+      eta: new Date("2026-12-12"),
+    },
+  });
+
+  console.log("Seed complete.");
+  console.log(`Company: ${company.name} (${company.code})`);
+  console.log("Login: admin / admin123");
+  void usa;
+  void singapore;
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
