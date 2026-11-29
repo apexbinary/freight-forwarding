@@ -954,6 +954,7 @@ enum ActivityType {
   IMPORT_CARGO_DELIVERY
   EXPORT_CONTAINER_LOADING
   IMPORT_CONTAINER_UNLOADING
+  CARTING
 }
 
 // Operations event log — confirmed matrix in 01-fresa-analysis-notes.md §4.2:

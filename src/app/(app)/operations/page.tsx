@@ -9,7 +9,7 @@ export default function OperationsHomePage() {
           {
             href: "/operations/containers",
             title: "Container Operations",
-            description: "Loading / unloading / receipt / delivery",
+            description: "Loading / unloading / receipt / delivery / carting",
             icon: "container",
           },
           {
@@ -23,6 +23,54 @@ export default function OperationsHomePage() {
             title: "Operation Dashboard",
             description: "Job counts by operational status.",
             icon: "bar-chart",
+          },
+          {
+            href: "/operations/carting",
+            title: "Carting",
+            description: "Cargo/container movements by truck to and from the port or CFS.",
+            icon: "ship",
+          },
+          {
+            href: "/operations/container-load-list",
+            title: "Container Load List",
+            description: "Containers loaded onto a vessel, most recent first.",
+            icon: "container",
+          },
+          {
+            href: "/operations/container-load-summary",
+            title: "Container Load Plan Summary",
+            description: "Loaded containers rolled up by vessel/voyage.",
+            icon: "bar-chart",
+          },
+          {
+            href: "/operations/daily-collection-cfs",
+            title: "Daily collection report - CFS",
+            description: "Today's container activity at each CFS/terminal.",
+            icon: "warehouse",
+          },
+          {
+            href: "/operations/outstanding-cargo",
+            title: "Outstanding Cargo Summary Report",
+            description: "Jobs not yet Delivered or Closed, grouped by department.",
+            icon: "clipboard",
+          },
+          {
+            href: "/operations/pending-cargo-export",
+            title: "Pending Cargo Report Export",
+            description: "Export jobs with no cargo receipt or loading logged yet.",
+            icon: "search",
+          },
+          {
+            href: "/operations/pending-cargo-import",
+            title: "Pending Cargo Report Import",
+            description: "Import jobs with no unloading or delivery logged yet.",
+            icon: "search",
+          },
+          {
+            href: "/operations/carting-by-pod",
+            title: "Sector/POD Wise Carting Report",
+            description: "Carting activity counts grouped by Port of Discharge.",
+            icon: "map",
           },
         ]}
       />

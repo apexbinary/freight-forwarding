@@ -9,6 +9,7 @@ const ACTIVITY_TYPES = [
   "IMPORT_CARGO_DELIVERY",
   "EXPORT_CONTAINER_LOADING",
   "IMPORT_CONTAINER_UNLOADING",
+  "CARTING",
 ] as const;
 
 export default async function ContainerDetailPage({
