@@ -249,6 +249,104 @@ async function main() {
     )
   );
 
+  // --- New reference masters (global) ---
+  await Promise.all(
+    [
+      { code: "SZ", name: "South Zone" },
+      { code: "NZ", name: "North Zone" },
+      { code: "WZ", name: "West Zone" },
+      { code: "EZ", name: "East Zone" },
+    ].map((z) => prisma.zone.upsert({ where: { code: z.code }, update: {}, create: z }))
+  );
+
+  await Promise.all(
+    [
+      { code: "SEA", name: "South East Asia" },
+      { code: "AP", name: "Asia Pacific" },
+      { code: "ME", name: "Middle East" },
+    ].map((r) => prisma.region.upsert({ where: { code: r.code }, update: {}, create: r }))
+  );
+
+  await Promise.all(
+    [
+      { code: "EA", name: "Each" },
+      { code: "F", name: "Per Pallet" },
+      { code: "CBM", name: "Per Cubic Feet" },
+    ].map((r) => prisma.rateBasis.upsert({ where: { code: r.code }, update: {}, create: r }))
+  );
+
+  await Promise.all(
+    [
+      { code: "8471", name: "Automatic data processing machines", section: "XVI", chapter: "84" },
+      { code: "6109", name: "T-shirts, singlets and other vests, knitted", section: "XI", chapter: "61" },
+    ].map((h) => prisma.hsCode.upsert({ where: { code: h.code }, update: {}, create: h }))
+  );
+
+  await Promise.all(
+    [
+      { code: "BOX", name: "Boxes" },
+      { code: "BAG", name: "Bags" },
+      { code: "PLT", name: "Pallets" },
+      { code: "BDL", name: "Bundles" },
+    ].map((p) => prisma.packType.upsert({ where: { code: p.code }, update: {}, create: p }))
+  );
+
+  // --- New reference masters (company-scoped) ---
+  await Promise.all(
+    [
+      { code: "FF", name: "Freight Forwarding" },
+      { code: "WH", name: "Warehouse" },
+    ].map((d) =>
+      prisma.division.upsert({
+        where: { companyId_code: { companyId: company.id, code: d.code } },
+        update: {},
+        create: { companyId: company.id, ...d },
+      })
+    )
+  );
+
+  await Promise.all(
+    ["Manager", "Chairman", "HR Executive", "Admin"].map((name) =>
+      prisma.designation.upsert({
+        where: { companyId_name: { companyId: company.id, name } },
+        update: {},
+        create: { companyId: company.id, name },
+      })
+    )
+  );
+
+  await Promise.all(
+    [
+      { code: "ORG_AGT", name: "Origin Agent" },
+      { code: "DEL_AGT", name: "Delivery Agent" },
+      { code: "SHPR", name: "Shipper" },
+    ].map((c) =>
+      prisma.categoryMaster.upsert({
+        where: { companyId_code: { companyId: company.id, code: c.code } },
+        update: {},
+        create: { companyId: company.id, ...c },
+      })
+    )
+  );
+
+  await prisma.organizationGroup.upsert({
+    where: { companyId_code: { companyId: company.id, code: "ATL_GRP" } },
+    update: {},
+    create: { companyId: company.id, code: "ATL_GRP", name: "ATL Group", type: "Corporate" },
+  });
+
+  await prisma.clauseMaster.upsert({
+    where: { id: `${company.id}-seed-clause-freight-prepaid` },
+    update: {},
+    create: {
+      id: `${company.id}-seed-clause-freight-prepaid`,
+      companyId: company.id,
+      type: "CLAUSE",
+      name: "Freight Prepaid",
+      text: "Freight charges have been prepaid at origin.",
+    },
+  });
+
   console.log("Seed complete.");
   console.log(`Company: ${company.name} (${company.code})`);
   console.log("Login: admin / admin123");

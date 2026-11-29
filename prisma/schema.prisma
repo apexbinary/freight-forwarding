@@ -46,6 +46,11 @@ model Company {
   salaryPayments  SalaryPayment[]
   aiExtractionJobs AiExtractionJob[]
   notificationLogs NotificationLog[]
+  divisions        Division[]
+  designations     Designation[]
+  categoryMasters  CategoryMaster[]
+  organizationGroups OrganizationGroup[]
+  clauseMasters    ClauseMaster[]
 }
 
 model Branch {
@@ -391,6 +396,40 @@ model ContainerType {
   group   String? // DRY / REEFER / OPEN TOP / FLAT RACK / TANK
 
   bookingContainers BookingContainer[]
+}
+
+model Zone {
+  id   String @id @default(cuid())
+  code String @unique
+  name String
+}
+
+model Region {
+  id   String @id @default(cuid())
+  code String @unique
+  name String
+}
+
+model RateBasis {
+  id   String @id @default(cuid())
+  code String @unique // e.g. EA, F
+  name String // e.g. Per Pallet, Per Cubic Feet
+}
+
+model HsCode {
+  id         String  @id @default(cuid())
+  code       String  @unique
+  name       String
+  section    String?
+  chapter    String?
+  heading    String?
+  subHeading String?
+}
+
+model PackType {
+  id   String @id @default(cuid())
+  code String @unique
+  name String // e.g. Bundles, Bags, Boxes, Pallets
 }
 
 // ---------------------------------------------------------------------------
@@ -827,6 +866,71 @@ model EdiFormat {
   exports EdiExport[]
 
   @@unique([companyId, code])
+}
+
+model Division {
+  id        String @id @default(cuid())
+  companyId String
+  code      String
+  name      String // e.g. Freight Forwarding, Warehouse
+  status    Status @default(ACTIVE)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+}
+
+model Designation {
+  id        String @id @default(cuid())
+  companyId String
+  name      String // e.g. Manager, Chairman, HR, Admin
+  status    Status @default(ACTIVE)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, name])
+}
+
+model CategoryMaster {
+  id        String @id @default(cuid())
+  companyId String
+  code      String
+  name      String // e.g. Origin Agent, Delivery Agent, Shipper
+  status    Status @default(ACTIVE)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+}
+
+model OrganizationGroup {
+  id        String  @id @default(cuid())
+  companyId String
+  code      String
+  name      String
+  type      String?
+  status    Status  @default(ACTIVE)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+}
+
+enum ClauseType {
+  CLAUSE
+  STAMP
+  PROVISION
+}
+
+model ClauseMaster {
+  id        String     @id @default(cuid())
+  companyId String
+  type      ClauseType @default(CLAUSE)
+  name      String
+  text      String?
+  status    Status     @default(ACTIVE)
+
+  company Company @relation(fields: [companyId], references: [id])
 }
 
 model EdiExport {

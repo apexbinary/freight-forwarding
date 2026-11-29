@@ -123,6 +123,52 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
         status: r.status,
       }));
     }
+    case "zones": {
+      const rows = await prisma.zone.findMany({ orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+    }
+    case "regions": {
+      const rows = await prisma.region.findMany({ orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+    }
+    case "rate-basis": {
+      const rows = await prisma.rateBasis.findMany({ orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+    }
+    case "hs-codes": {
+      const rows = await prisma.hsCode.findMany({ orderBy: { code: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        section: r.section ?? null,
+        chapter: r.chapter ?? null,
+      }));
+    }
+    case "packs": {
+      const rows = await prisma.packType.findMany({ orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+    }
+    case "divisions": {
+      const rows = await prisma.division.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
+    }
+    case "designations": {
+      const rows = await prisma.designation.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+      return rows.map((r) => ({ id: r.id, name: r.name, status: r.status }));
+    }
+    case "categories": {
+      const rows = await prisma.categoryMaster.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
+    }
+    case "organization-groups": {
+      const rows = await prisma.organizationGroup.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, type: r.type ?? null, status: r.status }));
+    }
+    case "clauses": {
+      const rows = await prisma.clauseMaster.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+      return rows.map((r) => ({ id: r.id, type: r.type, name: r.name, status: r.status }));
+    }
     default:
       return [];
   }
@@ -200,6 +246,56 @@ export async function listMasterRawRecords(
         };
       break;
     }
+    case "zones": {
+      const rows = await prisma.zone.findMany();
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "regions": {
+      const rows = await prisma.region.findMany();
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "rate-basis": {
+      const rows = await prisma.rateBasis.findMany();
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "hs-codes": {
+      const rows = await prisma.hsCode.findMany();
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "packs": {
+      const rows = await prisma.packType.findMany();
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "divisions": {
+      const rows = await prisma.division.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "designations": {
+      const rows = await prisma.designation.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "categories": {
+      const rows = await prisma.categoryMaster.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "organization-groups": {
+      const rows = await prisma.organizationGroup.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "clauses": {
+      const rows = await prisma.clauseMaster.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
   }
 
   return out;
@@ -239,6 +335,26 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       if (!r) return null;
       return { ...r, joiningDate: fmtDate(r.joiningDate), monthlySalary: r.monthlySalary?.toString() ?? null };
     }
+    case "zones":
+      return prisma.zone.findUnique({ where: { id } });
+    case "regions":
+      return prisma.region.findUnique({ where: { id } });
+    case "rate-basis":
+      return prisma.rateBasis.findUnique({ where: { id } });
+    case "hs-codes":
+      return prisma.hsCode.findUnique({ where: { id } });
+    case "packs":
+      return prisma.packType.findUnique({ where: { id } });
+    case "divisions":
+      return prisma.division.findUnique({ where: { id } });
+    case "designations":
+      return prisma.designation.findUnique({ where: { id } });
+    case "categories":
+      return prisma.categoryMaster.findUnique({ where: { id } });
+    case "organization-groups":
+      return prisma.organizationGroup.findUnique({ where: { id } });
+    case "clauses":
+      return prisma.clauseMaster.findUnique({ where: { id } });
     default:
       return null;
   }

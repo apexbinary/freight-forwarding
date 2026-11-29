@@ -15,6 +15,24 @@ export default function MastersHomePage() {
       description: `Manage ${def.pluralLabel.toLowerCase()}`,
       icon: "database" as const,
     })),
+    {
+      href: "/masters/blocked-organizations",
+      title: "Blocked Organization List",
+      description: "View, manage, and delete blocked organizations as needed.",
+      icon: "shield" as const,
+    },
+    {
+      href: "/masters/notification-history",
+      title: "WhatsApp SMS History",
+      description: "View and maintain WhatsApp and Email notification history.",
+      icon: "headset" as const,
+    },
+    {
+      href: "/masters/attachments-search",
+      title: "Attachments Search",
+      description: "Maintain all the job & shipment related documents.",
+      icon: "file-text" as const,
+    },
   ];
 
   return (
