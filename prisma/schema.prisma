@@ -60,6 +60,7 @@ model Branch {
   company          Company           @relation(fields: [companyId], references: [id])
   usersAsDefault   User[]            @relation("DefaultBranch")
   userBranchAccess UserBranchAccess[]
+  sessions         Session[]
   bookings         Booking[]
   vouchers         Voucher[]
 
@@ -131,6 +132,7 @@ model User {
   branchAccess    UserBranchAccess[]
   moduleAccess    UserModuleAccess[]
   sessions        Session[]
+  pendingLogins   PendingLogin[]
   auditLogs       AuditLog[]
   comments        Comment[]
   attachments     Attachment[]
@@ -171,9 +173,28 @@ model UserModuleAccess {
 model Session {
   id        String   @id @default(cuid())
   userId    String
+  // The branch picked at sign-on time (Fresa's "Initial Branch" SSO step).
+  // Null falls back to the user's defaultBranch for sessions created before
+  // this field existed.
+  branchId  String?
   tokenHash String   @unique
   userAgent String?
   ipAddress String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id])
+}
+
+// Carries a verified-credentials result from login step 1 (username/password)
+// to step 2 (Company/Initial Branch picker) without re-transmitting the
+// password or trusting an unsigned client-side value. Same hashed-token
+// pattern as Session; short TTL (5 min) and deleted once step 2 completes.
+model PendingLogin {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
   createdAt DateTime @default(now())
   expiresAt DateTime
 

@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { MODULES } from "@/lib/modules";
 import { ModuleCards } from "@/components/ModuleCards";
+import type { IconKey } from "@/lib/icon-map";
 
 const MODULE_HREF: Record<string, string> = {
   MASTERS: "/masters",
@@ -22,6 +23,7 @@ export default async function HomePage() {
     .map((m) => ({
       href: MODULE_HREF[m.code],
       title: m.name,
+      icon: m.icon as IconKey,
     }));
 
   return (

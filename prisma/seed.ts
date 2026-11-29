@@ -33,6 +33,21 @@ async function main() {
     create: { companyId: company.id, code: "HQ", name: "Head Office" },
   });
 
+  // Extra branches so the SSO "Initial Branch" picker has real options to
+  // mirror the source app's multi-branch Company List step.
+  const otherBranches = await Promise.all(
+    [
+      { code: "MUM", name: "Mumbai" },
+      { code: "CHN", name: "Chennai" },
+    ].map((b) =>
+      prisma.branch.upsert({
+        where: { companyId_code: { companyId: company.id, code: b.code } },
+        update: {},
+        create: { companyId: company.id, ...b },
+      })
+    )
+  );
+
   for (const m of MODULES) {
     await prisma.module.upsert({
       where: { code: m.code },
@@ -61,6 +76,14 @@ async function main() {
       where: { userId_moduleId: { userId: admin.id, moduleId: m.id } },
       update: {},
       create: { userId: admin.id, moduleId: m.id },
+    });
+  }
+
+  for (const b of [branch, ...otherBranches]) {
+    await prisma.userBranchAccess.upsert({
+      where: { userId_branchId: { userId: admin.id, branchId: b.id } },
+      update: {},
+      create: { userId: admin.id, branchId: b.id },
     });
   }
 

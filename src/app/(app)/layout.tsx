@@ -14,8 +14,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <LeftNav moduleCodes={session.moduleCodes} />
         <main className="flex-1 bg-bg-0 p-6">{children}</main>
       </div>
-      <footer className="border-t border-border bg-bg-1 px-4 py-2 text-xs text-text-faint">
-        {session.username} · {new Date().toLocaleString()} · Powered by Freight Forwarding ERP
+      <footer className="flex flex-wrap text-xs text-white">
+        <div className="flex-1 bg-sky-700 px-4 py-2">User : {session.username}</div>
+        <div className="flex-1 bg-amber-600 px-4 py-2 text-center">{new Date().toLocaleString()} Asia/Kolkata</div>
+        <div className="flex-1 bg-rose-700 px-4 py-2 text-right">Powered by Freight Forwarding ERP</div>
       </footer>
     </div>
   );
