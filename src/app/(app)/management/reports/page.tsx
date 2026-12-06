@@ -1,0 +1,33 @@
+import { ModuleCards } from "@/components/ModuleCards";
+
+// 04-reference-field-inventory.md M7 "Reports - MIS" (11 tiles). Only
+// "All Shipment Summary based on GL date" is built so far (07's Phase 2
+// build order); the rest are listed as not-yet-built, same convention as
+// other module-home pages (e.g. customer-service/page.tsx).
+export default function ReportsMisHomePage() {
+  return (
+    <div>
+      <h1 className="mb-4 text-lg font-semibold text-text">Reports - MIS</h1>
+      <ModuleCards
+        items={[
+          {
+            href: "/management/reports/all-shipment-summary",
+            title: "All Shipment Summary based on GL date",
+            description: "List of Bookings, GL-date anchored.",
+            icon: "ship",
+          },
+          { title: "Client Department Wise Profitability", description: "Profitability by client and department.", icon: "bar-chart" },
+          { title: "Client Wise Profitability", description: "Profitability by client.", icon: "bar-chart" },
+          { title: "Consolidated Profitability", description: "Job vouchers breakup, pending vouchers and provisions.", icon: "bar-chart" },
+          { title: "Departmentwise Monthwise Summary", description: "Shipments, revenue, GP and GP% pivot by month.", icon: "bar-chart" },
+          { title: "KPI Report", description: "KPI records by flight/MAWB/HAWB/job/shipment.", icon: "clipboard" },
+          { title: "Salesman Profitability", description: "Profitability by salesperson.", icon: "trending-up" },
+          { title: "Salesperson Performance with Departmentwise", description: "Pieces, containers, volume and GP by salesperson/department.", icon: "trending-up" },
+          { title: "Top-N Report", description: "Top clients/departments/jobs by GP.", icon: "bar-chart" },
+          { title: "TradeLane Profitability", description: "Profitability by POR/POF trade lane.", icon: "ship" },
+          { title: "Weekly and Monthly Reports", description: "Job/shipment details, call sheet, AR/AP, bank/cash balance.", icon: "calendar" },
+        ]}
+      />
+    </div>
+  );
+}

@@ -12,6 +12,21 @@ export default function ManagementHomePage() {
             description: "Funnel, GP by month, top customers, and TEU volume",
             icon: "bar-chart",
           },
+          {
+            // Same reference screen as Documentation's "All Jobs" tile
+            // (03-reference-menu-walkthrough.md) — reused rather than
+            // duplicated.
+            href: "/documentation/jobs",
+            title: "All Jobs-MIS",
+            description: "List of all jobs with the full operational-status and date-range filter set.",
+            icon: "file-text",
+          },
+          {
+            href: "/management/reports",
+            title: "Reports - MIS",
+            description: "All Shipment Summary, profitability, KPI, and salesperson reports.",
+            icon: "clipboard",
+          },
         ]}
       />
     </div>

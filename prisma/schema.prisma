@@ -154,6 +154,7 @@ model User {
   notificationLogs             NotificationLog[]
   bookingsCreated              Booking[]          @relation("BookingCreatedBy")
   bookingsAsSalesPerson        Booking[]          @relation("BookingSalesPerson")
+  bookingsAsPricingCoordinator Booking[]          @relation("BookingPricingCoordinator")
   vouchersCreated              Voucher[]          @relation("VoucherCreatedBy")
   salesCallSheetsAsSalesPerson SalesCallSheet[]   @relation("SalesCallSheetSalesPerson")
   salesCallSheetsCreated       SalesCallSheet[]   @relation("SalesCallSheetCreatedBy")
@@ -494,6 +495,7 @@ model Organization {
 
   bookingsAsClient        Booking[]        @relation("BookingClient")
   bookingsAsCarrier       Booking[]        @relation("BookingCarrier")
+  bookingsAsCarrierAgent  Booking[]        @relation("BookingCarrierAgent")
   bookingParties          BookingParty[]
   vouchers                Voucher[]
   salesCallSheetsAsClient SalesCallSheet[] @relation("SalesCallSheetClient")
@@ -705,6 +707,10 @@ enum BlStatus {
   RECEIVED_ORIGINAL_AT_DESTINATION
 }
 
+// Expanded to the full confirmed list from 04-reference-field-inventory.md
+// M8 (All Jobs-MIS) — the original 14 values only covered what the
+// Operations module needed; this report's filter confirms ~49 distinct
+// values. Additive (Postgres enum append), existing rows keep their value.
 enum OperationalStatus {
   OPENED
   VALIDATED
@@ -720,6 +726,41 @@ enum OperationalStatus {
   PICK_UP
   VAT_INSPECTION
   MOFAIC
+  REFUND_OF_DEPOSIT
+  NON_REMITTANCE_CLAIM
+  ON_HAND
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  SHIPMENT_GATE_OUT
+  CARGO_LOADED
+  CUSTOMS_UNDER_PROCESS
+  CUSTOMS_COMPLETED
+  SHIPMENT_GATE_IN
+  SHIPMENT_LOAD_LISTED
+  SHIPMENT_ONBOARD
+  VSL_FLGHT_DEPARTED
+  VSL_FLGHT_ARRIVED
+  INITIATED
+  DO_REQUESTED
+  DO_RECEIVED
+  DECLARATION_UNDER_PROCESS
+  UNDER_INSPECTION
+  CUSTOM_CLEARED
+  DELIVERY_SCHEDULED
+  MOFAIC_PENDING
+  JOB_COMPLETED
+  ESCALATED_TO_ACCOUNTS
+  DOCS_PENDING
+  SHIPMENT_PICKED_UP
+  SHIPMENT_IN_TRANSIT
+  ON_DUTY_PAYMENT
+  BAYAN_BOOKED
+  NOT_DISCHARGED
+  ON_INSPECTION
+  ON_SEALBACK
+  WAITING_FOR_DISCHARGE
+  VESSEL_SAILED
+  ON_DEMURRAGE
 }
 
 enum PartyType {
@@ -791,22 +832,49 @@ model Booking {
   // behavior change for existing bookings or other modules.
   salesPersonId String?
 
+  // Not in the original model; added for the Management "All Jobs-MIS"
+  // report's confirmed result columns (04-reference-field-inventory.md M8)
+  // that have no existing Booking field to map to. All nullable/additive.
+  customerService         String?
+  freightTerms            String?
+  carrierBookingNo        String?
+  carrierBookingDate      DateTime?
+  documentationCutoffDate DateTime?
+  aesFilingDate           DateTime?
+  firstReceivingDate      DateTime?
+  portCutoffDate          DateTime?
+  documentRefNo           String?
+  routed                  String?
+  routedBy                String?
+  carrierAgentOrgId       String?
+  declarationNo           String?
+  internalRemarks         String?
+  pricingCoordinatorId    String?
+  operation               String?
+  clientStatus            String?
+  jobCloseRemark          String?
+  // Added for the Management "All Shipment Summary based on GL date" report
+  // (04 M7a: "Job Closed Date", distinct from jobDate/jobStatus above).
+  jobClosedDate           DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company         Company       @relation(fields: [companyId], references: [id])
-  branch          Branch        @relation(fields: [branchId], references: [id])
-  createdBy       User?         @relation("BookingCreatedBy", fields: [createdById], references: [id])
-  salesPerson     User?         @relation("BookingSalesPerson", fields: [salesPersonId], references: [id])
-  clientOrg       Organization  @relation("BookingClient", fields: [clientOrgId], references: [id])
-  carrierOrg      Organization? @relation("BookingCarrier", fields: [carrierOrgId], references: [id])
-  por             Location?     @relation("BookingPor", fields: [porId], references: [id])
-  pol             Location?     @relation("BookingPol", fields: [polId], references: [id])
-  pod             Location?     @relation("BookingPod", fields: [podId], references: [id])
-  pof             Location?     @relation("BookingPof", fields: [pofId], references: [id])
-  placeOfDelivery Location?     @relation("BookingPlaceOfDelivery", fields: [placeOfDeliveryId], references: [id])
-  vessel          Vessel?       @relation(fields: [vesselId], references: [id])
-  voyage          Voyage?       @relation(fields: [voyageId], references: [id])
+  company            Company       @relation(fields: [companyId], references: [id])
+  branch             Branch        @relation(fields: [branchId], references: [id])
+  createdBy          User?         @relation("BookingCreatedBy", fields: [createdById], references: [id])
+  salesPerson        User?         @relation("BookingSalesPerson", fields: [salesPersonId], references: [id])
+  pricingCoordinator User?         @relation("BookingPricingCoordinator", fields: [pricingCoordinatorId], references: [id])
+  clientOrg          Organization  @relation("BookingClient", fields: [clientOrgId], references: [id])
+  carrierOrg         Organization? @relation("BookingCarrier", fields: [carrierOrgId], references: [id])
+  carrierAgentOrg    Organization? @relation("BookingCarrierAgent", fields: [carrierAgentOrgId], references: [id])
+  por                Location?     @relation("BookingPor", fields: [porId], references: [id])
+  pol                Location?     @relation("BookingPol", fields: [polId], references: [id])
+  pod                Location?     @relation("BookingPod", fields: [podId], references: [id])
+  pof                Location?     @relation("BookingPof", fields: [pofId], references: [id])
+  placeOfDelivery    Location?     @relation("BookingPlaceOfDelivery", fields: [placeOfDeliveryId], references: [id])
+  vessel             Vessel?       @relation(fields: [vesselId], references: [id])
+  voyage             Voyage?       @relation(fields: [voyageId], references: [id])
 
   parentBooking  Booking?  @relation("JobConsolidation", fields: [parentBookingId], references: [id])
   childShipments Booking[] @relation("JobConsolidation")
