@@ -3,15 +3,34 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import { LeaveRequestForm } from "@/components/hr/LeaveRequestForm";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
+import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import { createLeaveRequest, decideLeaveRequest } from "../actions";
+import type { LeaveStatus, LeaveType, Prisma } from "@/generated/prisma/client";
 
-export default async function LeaveRequestsPage() {
+export default async function LeaveRequestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
   const session = await getSession();
   if (!session) return null;
 
+  const sp = await searchParams;
+  const employeeId = param(sp, "employeeId");
+  const leaveType = param(sp, "leaveType");
+  const status = param(sp, "status");
+
+  const where: Prisma.LeaveRequestWhereInput = {
+    companyId: session.companyId,
+    ...(employeeId ? { employeeId } : {}),
+    ...(leaveType ? { leaveType: leaveType as LeaveType } : {}),
+    ...(status ? { status: status as LeaveStatus } : {}),
+  };
+
   const [requests, employees] = await Promise.all([
     prisma.leaveRequest.findMany({
-      where: { companyId: session.companyId },
+      where,
       include: { employee: true, decidedBy: true },
       orderBy: { appliedAt: "desc" },
     }),
@@ -20,13 +39,35 @@ export default async function LeaveRequestsPage() {
 
   const canEdit = hasPermission(session, "HR", "edit");
 
+  const fields: FilterFieldDef[] = [
+    { type: "select", name: "employeeId", label: "Employee", options: employees.map((e) => ({ value: e.id, label: e.name })) },
+    {
+      type: "select",
+      name: "leaveType",
+      label: "Leave Type",
+      options: ["CASUAL", "SICK", "EARNED", "UNPAID"].map((t) => ({ value: t, label: t })),
+    },
+    {
+      type: "select",
+      name: "status",
+      label: "Status",
+      options: ["PENDING", "APPROVED", "REJECTED"].map((s) => ({ value: s, label: s })),
+    },
+  ];
+
   return (
     <div>
-      <h1 className="mb-4 text-lg font-semibold text-text">Leave Requests</h1>
+      <h1 className="mb-1 text-lg font-semibold text-text">Leave Requests</h1>
+      <p className="mb-4 text-sm text-text-dim">
+        No date range here — pending requests should stay visible regardless of when they were applied for.
+      </p>
       <LeaveRequestForm
         action={createLeaveRequest}
         employees={employees.map((e) => ({ value: e.id, label: e.name }))}
       />
+
+      <FilterPanel showDateRange={false} fields={fields} values={{ employeeId, leaveType, status }} />
+
       <SearchableTable
         columns={[
           { key: "employee", label: "Employee" },
@@ -66,8 +107,8 @@ export default async function LeaveRequestsPage() {
               ),
           },
         }))}
-        emptyMessage="No leave requests yet."
-        searchPlaceholder="Search by employee, type, status…"
+        emptyMessage="No leave requests match this filter."
+        searchPlaceholder="Refine within these results…"
       />
     </div>
   );

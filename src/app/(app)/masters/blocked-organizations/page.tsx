@@ -5,15 +5,33 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { requirePermission, hasPermission } from "@/lib/permissions";
 import { SearchableTable, type SearchableColumn, type SearchableRow } from "@/components/common/SearchableTable";
+import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
+import type { Prisma } from "@/generated/prisma/client";
 
-export default async function BlockedOrganizationsPage() {
+export default async function BlockedOrganizationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
   const session = await getSession();
   if (!session) notFound();
 
+  const sp = await searchParams;
+  const primaryType = param(sp, "primaryType");
+
+  const where: Prisma.OrganizationWhereInput = {
+    companyId: session.companyId,
+    status: "BLOCK",
+    ...(primaryType ? { primaryType: { contains: primaryType, mode: "insensitive" } } : {}),
+  };
+
   const orgs = await prisma.organization.findMany({
-    where: { companyId: session.companyId, status: "BLOCK" },
+    where,
     orderBy: { name: "asc" },
   });
+
+  const fields: FilterFieldDef[] = [{ type: "text", name: "primaryType", label: "Type" }];
 
   const canEdit = hasPermission(session, "MASTERS", "edit");
 
@@ -40,6 +58,8 @@ export default async function BlockedOrganizationsPage() {
     <div>
       <h1 className="mb-1 text-lg font-semibold text-text">Blocked Organization List</h1>
       <p className="mb-4 text-sm text-text-dim">View, manage, and delete blocked organizations as needed.</p>
+
+      <FilterPanel showDateRange={false} fields={fields} values={{ primaryType }} />
 
       <SearchableTable
         columns={[
@@ -69,7 +89,7 @@ export default async function BlockedOrganizationsPage() {
           },
         }))}
         emptyMessage="No blocked organizations."
-        searchPlaceholder="Search by code, name, type…"
+        searchPlaceholder="Refine within these results…"
       />
     </div>
   );

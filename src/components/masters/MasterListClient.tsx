@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import type { ColumnDef, FieldDef } from "@/lib/masters/registry";
 import type { MasterRow } from "@/lib/masters/data";
 import type { MutateResult } from "@/lib/masters/mutate";
@@ -18,6 +18,7 @@ type Props = {
   canCreate?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+  filterPanel?: ReactNode;
 };
 
 export function MasterListClient({
@@ -33,6 +34,7 @@ export function MasterListClient({
   canCreate = true,
   canEdit = true,
   canDelete = true,
+  filterPanel,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,8 @@ export function MasterListClient({
           </button>
         )}
       </div>
+
+      {filterPanel}
 
       {rows.length > 0 && (
         <div className="mb-3">

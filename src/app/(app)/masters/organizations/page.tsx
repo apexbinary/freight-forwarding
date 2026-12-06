@@ -2,16 +2,48 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
+import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
+import type { OrgCategory, Prisma, Status } from "@/generated/prisma/client";
 
-export default async function OrganizationsListPage() {
+export default async function OrganizationsListPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
   const session = await getSession();
   if (!session) return null;
 
+  const sp = await searchParams;
+  const category = param(sp, "category");
+  const status = param(sp, "status");
+
+  const where: Prisma.OrganizationWhereInput = {
+    companyId: session.companyId,
+    ...(category ? { categories: { some: { category: category as OrgCategory } } } : {}),
+    ...(status ? { status: status as Status } : {}),
+  };
+
   const organizations = await prisma.organization.findMany({
-    where: { companyId: session.companyId },
+    where,
     include: { categories: true },
     orderBy: { name: "asc" },
   });
+
+  const fields: FilterFieldDef[] = [
+    {
+      type: "select",
+      name: "category",
+      label: "Category",
+      options: ["CLIENT", "VENDOR", "AGENT", "CARRIER", "BANK", "OTHER"].map((c) => ({ value: c, label: c })),
+    },
+    {
+      type: "select",
+      name: "status",
+      label: "Status",
+      options: ["ACTIVE", "INVALID", "BLOCK"].map((s) => ({ value: s, label: s })),
+    },
+  ];
 
   return (
     <div>
@@ -24,6 +56,8 @@ export default async function OrganizationsListPage() {
           Create
         </Link>
       </div>
+
+      <FilterPanel showDateRange={false} fields={fields} values={{ category, status }} />
 
       <SearchableTable
         columns={[
@@ -49,8 +83,8 @@ export default async function OrganizationsListPage() {
             },
           };
         })}
-        emptyMessage="No organizations yet."
-        searchPlaceholder="Search by code, name, category, status…"
+        emptyMessage="No organizations match this filter."
+        searchPlaceholder="Refine within these results…"
       />
     </div>
   );

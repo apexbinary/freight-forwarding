@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Status } from "@/generated/prisma/client";
 
 export type MasterRow = Record<string, string | number | null> & { id: string };
 
@@ -6,7 +7,7 @@ function fmtDate(d: Date | null | undefined) {
   return d ? d.toISOString().slice(0, 10) : null;
 }
 
-export async function listMasterRows(key: string, companyId: string): Promise<MasterRow[]> {
+export async function listMasterRows(key: string, companyId: string, status?: Status): Promise<MasterRow[]> {
   switch (key) {
     case "countries": {
       const rows = await prisma.country.findMany({ orderBy: { name: "asc" } });
@@ -36,7 +37,11 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "locations": {
-      const rows = await prisma.location.findMany({ include: { country: true }, orderBy: { code: "asc" } });
+      const rows = await prisma.location.findMany({
+        where: status ? { status } : undefined,
+        include: { country: true },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         type: r.type,
@@ -47,7 +52,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "commodities": {
-      const rows = await prisma.commodity.findMany({ where: { companyId }, orderBy: { description: "asc" } });
+      const rows = await prisma.commodity.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { description: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         description: r.description,
@@ -57,7 +65,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "charge-masters": {
-      const rows = await prisma.chargeMaster.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.chargeMaster.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         code: r.code,
@@ -67,7 +78,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "chart-of-accounts": {
-      const rows = await prisma.chartOfAccount.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.chartOfAccount.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         code: r.code,
@@ -77,7 +91,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "edi-formats": {
-      const rows = await prisma.ediFormat.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.ediFormat.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         code: r.code,
@@ -87,7 +104,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "vessels": {
-      const rows = await prisma.vessel.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+      const rows = await prisma.vessel.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { name: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         name: r.name,
@@ -113,7 +133,10 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       }));
     }
     case "employees": {
-      const rows = await prisma.employee.findMany({ where: { companyId }, orderBy: { employeeCode: "asc" } });
+      const rows = await prisma.employee.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { employeeCode: "asc" },
+      });
       return rows.map((r) => ({
         id: r.id,
         employeeCode: r.employeeCode,
@@ -150,23 +173,38 @@ export async function listMasterRows(key: string, companyId: string): Promise<Ma
       return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
     }
     case "divisions": {
-      const rows = await prisma.division.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.division.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
     }
     case "designations": {
-      const rows = await prisma.designation.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+      const rows = await prisma.designation.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { name: "asc" },
+      });
       return rows.map((r) => ({ id: r.id, name: r.name, status: r.status }));
     }
     case "categories": {
-      const rows = await prisma.categoryMaster.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.categoryMaster.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
     }
     case "organization-groups": {
-      const rows = await prisma.organizationGroup.findMany({ where: { companyId }, orderBy: { code: "asc" } });
+      const rows = await prisma.organizationGroup.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { code: "asc" },
+      });
       return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, type: r.type ?? null, status: r.status }));
     }
     case "clauses": {
-      const rows = await prisma.clauseMaster.findMany({ where: { companyId }, orderBy: { name: "asc" } });
+      const rows = await prisma.clauseMaster.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { name: "asc" },
+      });
       return rows.map((r) => ({ id: r.id, type: r.type, name: r.name, status: r.status }));
     }
     default:
