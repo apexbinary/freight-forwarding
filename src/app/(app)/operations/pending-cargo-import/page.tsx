@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 const IMPORT_DEPARTMENTS = ["AIR_IMPORT", "LCL_IMPORT", "SEA_IMPORT_FCL"] as const;
 
@@ -30,41 +31,35 @@ export default async function PendingCargoReportImportPage() {
         Import jobs with no container unloading or cargo delivery logged yet ({bookings.length} total).
       </p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Job No</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Department</th>
-              <th className="px-3 py-2 font-medium">POD</th>
-              <th className="px-3 py-2 font-medium">ETA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-text-faint">
-                  No pending import cargo.
-                </td>
-              </tr>
-            )}
-            {bookings.map((b) => (
-              <tr key={b.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
-                    {b.jobNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text">{b.clientOrg.name}</td>
-                <td className="px-3 py-2 text-text-dim">{b.department.replaceAll("_", " ")}</td>
-                <td className="px-3 py-2 text-text-dim">{b.pod ? `${b.pod.code} — ${b.pod.name}` : "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{b.eta ? b.eta.toLocaleDateString() : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "jobNo", label: "Job No" },
+          { key: "client", label: "Client" },
+          { key: "department", label: "Department" },
+          { key: "pod", label: "POD" },
+          { key: "eta", label: "ETA" },
+        ]}
+        rows={bookings.map((b): SearchableRow => {
+          const podLabel = b.pod ? `${b.pod.code} — ${b.pod.name}` : "—";
+          return {
+            key: b.id,
+            search: [b.jobNo, b.clientOrg.name, b.department, podLabel].filter(Boolean).join(" "),
+            cells: {
+              jobNo: (
+                <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
+                  {b.jobNo}
+                </Link>
+              ),
+              client: b.clientOrg.name,
+              department: <span className="text-text-dim">{b.department.replaceAll("_", " ")}</span>,
+              pod: <span className="text-text-dim">{podLabel}</span>,
+              eta: <span className="text-text-dim">{b.eta ? b.eta.toLocaleDateString() : "—"}</span>,
+            },
+          };
+        })}
+        emptyMessage="No pending import cargo."
+        searchPlaceholder="Search by job no, client, department, POD…"
+      />
     </div>
   );
 }

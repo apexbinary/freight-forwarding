@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function OutstandingCargoSummaryPage() {
   const session = await getSession();
@@ -16,56 +17,46 @@ export default async function OutstandingCargoSummaryPage() {
       OR: [{ operationalStatus: null }, { operationalStatus: { notIn: ["DELIVERED", "CLOSED"] } }],
     },
     include: { clientOrg: true },
-    orderBy: { department: "asc" },
+    orderBy: [{ department: "asc" }, { jobNo: "asc" }],
   });
 
-  const byDept = new Map<string, typeof bookings>();
-  for (const b of bookings) {
-    byDept.set(b.department, [...(byDept.get(b.department) ?? []), b]);
-  }
+  const rows: SearchableRow[] = bookings.map((b) => {
+    const department = b.department.replaceAll("_", " ");
+    const status = b.operationalStatus?.replaceAll("_", " ") ?? "Unset";
+    return {
+      key: b.id,
+      search: [b.jobNo, b.clientOrg.name, department, status].filter(Boolean).join(" "),
+      cells: {
+        jobNo: (
+          <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
+            {b.jobNo}
+          </Link>
+        ),
+        client: b.clientOrg.name,
+        department: <span className="text-text-dim">{department}</span>,
+        status: <span className="text-text-dim">{status}</span>,
+      },
+    };
+  });
 
   return (
     <div>
       <h1 className="mb-1 text-lg font-semibold text-text">Outstanding Cargo Summary Report</h1>
       <p className="mb-4 text-sm text-text-dim">
-        Jobs not yet Delivered or Closed, grouped by department ({bookings.length} total).
+        Jobs not yet Delivered or Closed ({bookings.length} total).
       </p>
 
-      {Array.from(byDept.entries()).map(([dept, rows]) => (
-        <div key={dept} className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold text-text">
-            {dept.replaceAll("_", " ")} <span className="font-normal text-text-faint">({rows.length})</span>
-          </h2>
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-bg-1 text-text-dim">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Job No</th>
-                  <th className="px-3 py-2 font-medium">Client</th>
-                  <th className="px-3 py-2 font-medium">Operational Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((b) => (
-                  <tr key={b.id} className="border-t border-border-soft hover:bg-bg-1">
-                    <td className="px-3 py-2">
-                      <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
-                        {b.jobNo}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-text">{b.clientOrg.name}</td>
-                    <td className="px-3 py-2 text-text-dim">
-                      {b.operationalStatus?.replaceAll("_", " ") ?? "Unset"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ))}
-
-      {bookings.length === 0 && <p className="text-text-faint">No outstanding cargo.</p>}
+      <SearchableTable
+        columns={[
+          { key: "jobNo", label: "Job No" },
+          { key: "client", label: "Client" },
+          { key: "department", label: "Department" },
+          { key: "status", label: "Operational Status" },
+        ]}
+        rows={rows}
+        emptyMessage="No outstanding cargo."
+        searchPlaceholder="Search by job no, client, department, status…"
+      />
     </div>
   );
 }

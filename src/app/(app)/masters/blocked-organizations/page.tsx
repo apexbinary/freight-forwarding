@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { requirePermission, hasPermission } from "@/lib/permissions";
+import { SearchableTable, type SearchableColumn, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function BlockedOrganizationsPage() {
   const session = await getSession();
@@ -40,43 +41,36 @@ export default async function BlockedOrganizationsPage() {
       <h1 className="mb-1 text-lg font-semibold text-text">Blocked Organization List</h1>
       <p className="mb-4 text-sm text-text-dim">View, manage, and delete blocked organizations as needed.</p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Code</th>
-              <th className="px-3 py-2 font-medium">Name</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              {canEdit && <th className="px-3 py-2 font-medium">Action</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {orgs.length === 0 && (
-              <tr>
-                <td colSpan={canEdit ? 4 : 3} className="px-3 py-6 text-center text-text-faint">
-                  No blocked organizations.
-                </td>
-              </tr>
-            )}
-            {orgs.map((org) => (
-              <tr key={org.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{org.code}</td>
-                <td className="px-3 py-2 text-text">{org.name}</td>
-                <td className="px-3 py-2 text-text-dim">{org.primaryType ?? "—"}</td>
-                {canEdit && (
-                  <td className="px-3 py-2">
+      <SearchableTable
+        columns={[
+          { key: "code", label: "Code" },
+          { key: "name", label: "Name" },
+          { key: "type", label: "Type" },
+          ...(canEdit ? [{ key: "action", label: "Action" } satisfies SearchableColumn] : []),
+        ]}
+        rows={orgs.map((org): SearchableRow => ({
+          key: org.id,
+          search: [org.code, org.name, org.primaryType].filter(Boolean).join(" "),
+          cells: {
+            code: org.code,
+            name: org.name,
+            type: <span className="text-text-dim">{org.primaryType ?? "—"}</span>,
+            ...(canEdit
+              ? {
+                  action: (
                     <form action={unblockAction.bind(null, org.id)}>
                       <button type="submit" className="text-accent hover:underline">
                         Unblock
                       </button>
                     </form>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  ),
+                }
+              : {}),
+          },
+        }))}
+        emptyMessage="No blocked organizations."
+        searchPlaceholder="Search by code, name, type…"
+      />
     </div>
   );
 }

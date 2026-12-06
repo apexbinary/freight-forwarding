@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function ContainerLoadListPage() {
   const session = await getSession();
@@ -27,51 +28,44 @@ export default async function ContainerLoadListPage() {
       <h1 className="mb-1 text-lg font-semibold text-text">Container Load List</h1>
       <p className="mb-4 text-sm text-text-dim">Containers loaded onto a vessel, most recent first.</p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Job / Shipment No</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Container No</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Vessel / Voyage</th>
-              <th className="px-3 py-2 font-medium">Terminal</th>
-              <th className="px-3 py-2 font-medium">Loaded Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {activities.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-text-faint">
-                  No container loading activity logged yet.
-                </td>
-              </tr>
-            )}
-            {activities.map((a) => {
-              const c = a.bookingContainer;
-              const b = c.booking;
-              return (
-                <tr key={a.id} className="border-t border-border-soft hover:bg-bg-1">
-                  <td className="px-3 py-2">
-                    <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
-                      {b.jobNo ?? b.shipmentNo ?? b.enquiryNo}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-text">{b.clientOrg.name}</td>
-                  <td className="px-3 py-2 text-text-dim">{c.containerNo ?? "—"}</td>
-                  <td className="px-3 py-2 text-text-dim">{c.containerType?.isoCode ?? "—"}</td>
-                  <td className="px-3 py-2 text-text-dim">
-                    {b.vessel ? b.vessel.name : "—"} {b.voyage ? `/ ${b.voyage.voyageNo}` : ""}
-                  </td>
-                  <td className="px-3 py-2 text-text-dim">{a.terminal ?? "—"}</td>
-                  <td className="px-3 py-2 text-text-dim">{a.activityDate.toLocaleDateString()}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "ref", label: "Job / Shipment No" },
+          { key: "client", label: "Client" },
+          { key: "containerNo", label: "Container No" },
+          { key: "type", label: "Type" },
+          { key: "vesselVoyage", label: "Vessel / Voyage" },
+          { key: "terminal", label: "Terminal" },
+          { key: "loadedDate", label: "Loaded Date" },
+        ]}
+        rows={activities.map((a): SearchableRow => {
+          const c = a.bookingContainer;
+          const b = c.booking;
+          const refNo = b.jobNo ?? b.shipmentNo ?? b.enquiryNo;
+          const vesselVoyage = `${b.vessel ? b.vessel.name : "—"} ${b.voyage ? `/ ${b.voyage.voyageNo}` : ""}`.trim();
+          return {
+            key: a.id,
+            search: [refNo, b.clientOrg.name, c.containerNo, c.containerType?.isoCode, vesselVoyage, a.terminal]
+              .filter(Boolean)
+              .join(" "),
+            cells: {
+              ref: (
+                <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
+                  {refNo}
+                </Link>
+              ),
+              client: b.clientOrg.name,
+              containerNo: <span className="text-text-dim">{c.containerNo ?? "—"}</span>,
+              type: <span className="text-text-dim">{c.containerType?.isoCode ?? "—"}</span>,
+              vesselVoyage: <span className="text-text-dim">{vesselVoyage}</span>,
+              terminal: <span className="text-text-dim">{a.terminal ?? "—"}</span>,
+              loadedDate: <span className="text-text-dim">{a.activityDate.toLocaleDateString()}</span>,
+            },
+          };
+        })}
+        emptyMessage="No container loading activity logged yet."
+        searchPlaceholder="Search by job/shipment no, client, container no, vessel…"
+      />
     </div>
   );
 }

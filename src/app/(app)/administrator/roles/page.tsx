@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { RoleForm } from "@/components/administrator/RoleForm";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { createRole } from "../actions";
 
 export default async function RolesListPage() {
@@ -18,37 +19,28 @@ export default async function RolesListPage() {
     <div>
       <h1 className="mb-4 text-lg font-semibold text-text">Roles & Permissions</h1>
       <RoleForm action={createRole} />
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full max-w-xl text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Name</th>
-              <th className="px-3 py-2 font-medium">Description</th>
-              <th className="px-3 py-2 font-medium">Users</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.length === 0 && (
-              <tr>
-                <td colSpan={3} className="px-3 py-6 text-center text-text-faint">
-                  No roles yet — users without a role have unrestricted access to their granted modules.
-                </td>
-              </tr>
-            )}
-            {roles.map((r) => (
-              <tr key={r.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/administrator/roles/${r.id}`} className="text-accent hover:underline">
-                    {r.name}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text-dim">{r.description ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{r._count.users}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "name", label: "Name" },
+          { key: "description", label: "Description" },
+          { key: "users", label: "Users" },
+        ]}
+        rows={roles.map((r): SearchableRow => ({
+          key: r.id,
+          search: [r.name, r.description].filter(Boolean).join(" "),
+          cells: {
+            name: (
+              <Link href={`/administrator/roles/${r.id}`} className="text-accent hover:underline">
+                {r.name}
+              </Link>
+            ),
+            description: <span className="text-text-dim">{r.description ?? "—"}</span>,
+            users: <span className="text-text-dim">{r._count.users}</span>,
+          },
+        }))}
+        emptyMessage="No roles yet — users without a role have unrestricted access to their granted modules."
+        searchPlaceholder="Search by role name, description…"
+      />
     </div>
   );
 }

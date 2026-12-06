@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 // Proxy for the source app's "WhatsApp SMS History" master — our NotificationLog
 // only models WHATSAPP/EMAIL channels (no SMS gateway was ever observed during
@@ -24,43 +25,35 @@ export default async function NotificationHistoryPage() {
         clone — every row is stubbed.
       </p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Channel</th>
-              <th className="px-3 py-2 font-medium">Recipient</th>
-              <th className="px-3 py-2 font-medium">Message</th>
-              <th className="px-3 py-2 font-medium">Entity</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Sent By</th>
-              <th className="px-3 py-2 font-medium">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-text-faint">
-                  No notifications yet.
-                </td>
-              </tr>
-            )}
-            {rows.map((n) => (
-              <tr key={n.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{n.channel}</td>
-                <td className="px-3 py-2 text-text-dim">{n.recipient}</td>
-                <td className="px-3 py-2 text-text">{n.message}</td>
-                <td className="px-3 py-2 text-text-dim">
-                  {n.entityType} · {n.entityId.slice(0, 8)}
-                </td>
-                <td className="px-3 py-2 text-text-dim">{n.status}</td>
-                <td className="px-3 py-2 text-text-dim">{n.sentBy.displayName}</td>
-                <td className="px-3 py-2 text-text-dim">{n.createdAt.toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "channel", label: "Channel" },
+          { key: "recipient", label: "Recipient" },
+          { key: "message", label: "Message" },
+          { key: "entity", label: "Entity" },
+          { key: "status", label: "Status" },
+          { key: "sentBy", label: "Sent By" },
+          { key: "date", label: "Date" },
+        ]}
+        rows={rows.map((n): SearchableRow => {
+          const entity = `${n.entityType} · ${n.entityId.slice(0, 8)}`;
+          return {
+            key: n.id,
+            search: [n.channel, n.recipient, n.message, entity, n.status, n.sentBy.displayName].join(" "),
+            cells: {
+              channel: n.channel,
+              recipient: <span className="text-text-dim">{n.recipient}</span>,
+              message: n.message,
+              entity: <span className="text-text-dim">{entity}</span>,
+              status: <span className="text-text-dim">{n.status}</span>,
+              sentBy: <span className="text-text-dim">{n.sentBy.displayName}</span>,
+              date: <span className="text-text-dim">{n.createdAt.toLocaleString()}</span>,
+            },
+          };
+        })}
+        emptyMessage="No notifications yet."
+        searchPlaceholder="Search by channel, recipient, message, status…"
+      />
     </div>
   );
 }

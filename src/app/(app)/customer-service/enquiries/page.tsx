@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function EnquiriesListPage() {
   const session = await getSession();
@@ -11,6 +12,25 @@ export default async function EnquiriesListPage() {
     include: { clientOrg: true },
     orderBy: { enquiryDate: "desc" },
   });
+
+  const rows: SearchableRow[] = bookings.map((b) => ({
+    key: b.id,
+    search: [b.enquiryNo, b.clientOrg.name, b.department, b.enquiryStatus, b.shipmentNo, b.jobNo]
+      .filter(Boolean)
+      .join(" "),
+    cells: {
+      enquiryNo: (
+        <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
+          {b.enquiryNo}
+        </Link>
+      ),
+      client: b.clientOrg.name,
+      department: <span className="text-text-dim">{b.department.replaceAll("_", " ")}</span>,
+      status: <span className="text-text-dim">{b.enquiryStatus}</span>,
+      shipmentNo: <span className="text-text-dim">{b.shipmentNo ?? "—"}</span>,
+      jobNo: <span className="text-text-dim">{b.jobNo ?? "—"}</span>,
+    },
+  }));
 
   return (
     <div>
@@ -24,43 +44,19 @@ export default async function EnquiriesListPage() {
         </Link>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Enquiry No</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Department</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Shipment No</th>
-              <th className="px-3 py-2 font-medium">Job No</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-text-faint">
-                  No enquiries yet.
-                </td>
-              </tr>
-            )}
-            {bookings.map((b) => (
-              <tr key={b.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/bookings/${b.id}`} className="text-accent hover:underline">
-                    {b.enquiryNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text">{b.clientOrg.name}</td>
-                <td className="px-3 py-2 text-text-dim">{b.department.replaceAll("_", " ")}</td>
-                <td className="px-3 py-2 text-text-dim">{b.enquiryStatus}</td>
-                <td className="px-3 py-2 text-text-dim">{b.shipmentNo ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{b.jobNo ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "enquiryNo", label: "Enquiry No" },
+          { key: "client", label: "Client" },
+          { key: "department", label: "Department" },
+          { key: "status", label: "Status" },
+          { key: "shipmentNo", label: "Shipment No" },
+          { key: "jobNo", label: "Job No" },
+        ]}
+        rows={rows}
+        emptyMessage="No enquiries yet."
+        searchPlaceholder="Search by enquiry no, client, department, status…"
+      />
     </div>
   );
 }

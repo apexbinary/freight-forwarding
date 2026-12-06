@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function ContainerLoadPlanSummaryPage() {
   const session = await getSession();
@@ -36,33 +37,24 @@ export default async function ContainerLoadPlanSummaryPage() {
       <h1 className="mb-1 text-lg font-semibold text-text">Container Load Plan Summary</h1>
       <p className="mb-4 text-sm text-text-dim">Loaded containers rolled up by vessel/voyage.</p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Vessel / Voyage</th>
-              <th className="px-3 py-2 font-medium">Containers</th>
-              <th className="px-3 py-2 font-medium">TEU</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={3} className="px-3 py-6 text-center text-text-faint">
-                  No container loading activity logged yet.
-                </td>
-              </tr>
-            )}
-            {rows.map((r) => (
-              <tr key={r.label} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{r.label}</td>
-                <td className="px-3 py-2 text-text-dim">{r.containers}</td>
-                <td className="px-3 py-2 text-text-dim">{r.teu.toFixed(2)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "label", label: "Vessel / Voyage" },
+          { key: "containers", label: "Containers" },
+          { key: "teu", label: "TEU" },
+        ]}
+        rows={rows.map((r): SearchableRow => ({
+          key: r.label,
+          search: r.label,
+          cells: {
+            label: r.label,
+            containers: <span className="text-text-dim">{r.containers}</span>,
+            teu: <span className="text-text-dim">{r.teu.toFixed(2)}</span>,
+          },
+        }))}
+        emptyMessage="No container loading activity logged yet."
+        searchPlaceholder="Search by vessel/voyage…"
+      />
     </div>
   );
 }

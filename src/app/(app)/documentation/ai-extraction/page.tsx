@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AiExtractionForm } from "@/components/documentation/AiExtractionForm";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { createAiExtractionJob } from "./actions";
 
 export default async function AiExtractionPage() {
@@ -28,41 +29,35 @@ export default async function AiExtractionPage() {
         action={createAiExtractionJob}
         bookings={bookings.map((b) => ({ value: b.id, label: b.jobNo ?? b.shipmentNo ?? b.enquiryNo }))}
       />
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Booking</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Provider</th>
-              <th className="px-3 py-2 font-medium">Files</th>
-              <th className="px-3 py-2 font-medium">Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-text-faint">
-                  No extraction jobs yet.
-                </td>
-              </tr>
-            )}
-            {jobs.map((j) => (
-              <tr key={j.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/documentation/ai-extraction/${j.id}`} className="text-accent hover:underline">
-                    {j.booking.jobNo ?? j.booking.shipmentNo ?? j.booking.enquiryNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text-dim">{j.kind.replaceAll("_", " ")}</td>
-                <td className="px-3 py-2 text-text-dim">{j.provider ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{j.files.length}</td>
-                <td className="px-3 py-2 text-text-dim">{j.createdAt.toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "booking", label: "Booking" },
+          { key: "kind", label: "Type" },
+          { key: "provider", label: "Provider" },
+          { key: "files", label: "Files" },
+          { key: "created", label: "Created" },
+        ]}
+        rows={jobs.map((j): SearchableRow => {
+          const bookingLabel = j.booking.jobNo ?? j.booking.shipmentNo ?? j.booking.enquiryNo;
+          return {
+            key: j.id,
+            search: [bookingLabel, j.kind, j.provider].filter(Boolean).join(" "),
+            cells: {
+              booking: (
+                <Link href={`/documentation/ai-extraction/${j.id}`} className="text-accent hover:underline">
+                  {bookingLabel}
+                </Link>
+              ),
+              kind: <span className="text-text-dim">{j.kind.replaceAll("_", " ")}</span>,
+              provider: <span className="text-text-dim">{j.provider ?? "—"}</span>,
+              files: <span className="text-text-dim">{j.files.length}</span>,
+              created: <span className="text-text-dim">{j.createdAt.toLocaleString()}</span>,
+            },
+          };
+        })}
+        emptyMessage="No extraction jobs yet."
+        searchPlaceholder="Search by booking no, type, provider…"
+      />
     </div>
   );
 }

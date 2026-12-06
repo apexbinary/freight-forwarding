@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { ColumnDef, FieldDef } from "@/lib/masters/registry";
 import type { MasterRow } from "@/lib/masters/data";
 import type { MutateResult } from "@/lib/masters/mutate";
@@ -37,9 +37,18 @@ export function MasterListClient({
   const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [query, setQuery] = useState("");
 
   const isOpen = editingId !== undefined;
   const currentValues = editingId ? recordValues[editingId] ?? {} : {};
+
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) =>
+      columns.some((c) => String(row[c.key] ?? "").toLowerCase().includes(q))
+    );
+  }, [rows, columns, query]);
 
   function closeModal() {
     setEditingId(undefined);
@@ -80,6 +89,18 @@ export function MasterListClient({
         )}
       </div>
 
+      {rows.length > 0 && (
+        <div className="mb-3">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${pluralLabel.toLowerCase()}…`}
+            className="w-full max-w-sm"
+            aria-label="Search"
+          />
+        </div>
+      )}
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">
           <thead className="bg-bg-1 text-text-dim">
@@ -100,7 +121,14 @@ export function MasterListClient({
                 </td>
               </tr>
             )}
-            {rows.map((row) => (
+            {rows.length > 0 && filteredRows.length === 0 && (
+              <tr>
+                <td colSpan={columns.length + 1} className="px-3 py-6 text-center text-text-faint">
+                  No records match your search.
+                </td>
+              </tr>
+            )}
+            {filteredRows.map((row) => (
               <tr key={row.id} className="border-t border-border-soft hover:bg-bg-1">
                 {columns.map((c) => (
                   <td key={c.key} className="px-3 py-2 text-text">

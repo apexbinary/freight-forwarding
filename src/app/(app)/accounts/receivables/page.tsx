@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function ReceivablesPage() {
   const session = await getSession();
@@ -40,48 +41,35 @@ export default async function ReceivablesPage() {
           Back to Accounts
         </Link>
       </p>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Invoice</th>
-              <th className="px-3 py-2 font-medium">Date</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Amount</th>
-              <th className="px-3 py-2 font-medium">Received</th>
-              <th className="px-3 py-2 font-medium">Outstanding</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-text-faint">
-                  Nothing outstanding.
-                </td>
-              </tr>
-            )}
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/accounts/vouchers/sales-invoice/${r.id}`} className="text-accent hover:underline">
-                    {r.voucherNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text-dim">{r.date.toLocaleDateString()}</td>
-                <td className="px-3 py-2 text-text">{r.orgName}</td>
-                <td className="px-3 py-2 text-text-dim">
-                  {r.currency} {r.amount.toFixed(2)}
-                </td>
-                <td className="px-3 py-2 text-text-dim">
-                  {r.currency} {r.received.toFixed(2)}
-                </td>
-                <td className="px-3 py-2 font-medium text-text">
-                  {r.currency} {r.outstanding.toFixed(2)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          {rows.length > 0 && (
+      <SearchableTable
+        columns={[
+          { key: "invoice", label: "Invoice" },
+          { key: "date", label: "Date" },
+          { key: "client", label: "Client" },
+          { key: "amount", label: "Amount" },
+          { key: "received", label: "Received" },
+          { key: "outstanding", label: "Outstanding" },
+        ]}
+        rows={rows.map((r): SearchableRow => ({
+          key: r.id,
+          search: [r.voucherNo, r.orgName, r.currency].filter(Boolean).join(" "),
+          cells: {
+            invoice: (
+              <Link href={`/accounts/vouchers/sales-invoice/${r.id}`} className="text-accent hover:underline">
+                {r.voucherNo}
+              </Link>
+            ),
+            date: <span className="text-text-dim">{r.date.toLocaleDateString()}</span>,
+            client: r.orgName,
+            amount: <span className="text-text-dim">{r.currency} {r.amount.toFixed(2)}</span>,
+            received: <span className="text-text-dim">{r.currency} {r.received.toFixed(2)}</span>,
+            outstanding: <span className="font-medium text-text">{r.currency} {r.outstanding.toFixed(2)}</span>,
+          },
+        }))}
+        emptyMessage="Nothing outstanding."
+        searchPlaceholder="Search by invoice no, client, currency…"
+        footer={
+          rows.length > 0 ? (
             <tfoot>
               <tr className="border-t border-border bg-bg-1 font-medium text-text">
                 <td colSpan={5} className="px-3 py-2 text-right">
@@ -90,9 +78,9 @@ export default async function ReceivablesPage() {
                 <td className="px-3 py-2">{totalOutstanding.toFixed(2)}</td>
               </tr>
             </tfoot>
-          )}
-        </table>
-      </div>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

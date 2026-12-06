@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import { GeneratePayrollForm } from "@/components/hr/GeneratePayrollForm";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { generatePayroll, markSalaryPaid } from "../actions";
 
 export default async function PayrollPage() {
@@ -20,47 +21,40 @@ export default async function PayrollPage() {
     <div>
       <h1 className="mb-4 text-lg font-semibold text-text">Payroll</h1>
       <GeneratePayrollForm action={generatePayroll} />
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Employee</th>
-              <th className="px-3 py-2 font-medium">Month</th>
-              <th className="px-3 py-2 font-medium">Amount</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {payments.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-text-faint">
-                  No payroll runs yet.
-                </td>
-              </tr>
-            )}
-            {payments.map((p) => (
-              <tr key={p.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{p.employee.name}</td>
-                <td className="px-3 py-2 text-text-dim">
-                  {p.month.toLocaleDateString(undefined, { year: "numeric", month: "long" })}
-                </td>
-                <td className="px-3 py-2 text-text-dim">{p.amount.toString()}</td>
-                <td className="px-3 py-2 text-text-dim">{p.status}</td>
-                <td className="px-3 py-2 text-right">
-                  {canEdit && p.status === "PENDING" && (
-                    <form action={markSalaryPaid.bind(null, p.id)}>
-                      <button type="submit" className="text-accent hover:underline">
-                        Mark Paid
-                      </button>
-                    </form>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "employee", label: "Employee" },
+          { key: "month", label: "Month" },
+          { key: "amount", label: "Amount" },
+          { key: "status", label: "Status" },
+          { key: "action", label: "", align: "right" },
+        ]}
+        rows={payments.map((p): SearchableRow => {
+          const month = p.month.toLocaleDateString(undefined, { year: "numeric", month: "long" });
+          return {
+            key: p.id,
+            search: [p.employee.name, month, p.status].filter(Boolean).join(" "),
+            cells: {
+              employee: p.employee.name,
+              month: <span className="text-text-dim">{month}</span>,
+              amount: <span className="text-text-dim">{p.amount.toString()}</span>,
+              status: <span className="text-text-dim">{p.status}</span>,
+              action:
+                canEdit && p.status === "PENDING" ? (
+                  <form action={markSalaryPaid.bind(null, p.id)}>
+                    <button type="submit" className="text-accent hover:underline">
+                      Mark Paid
+                    </button>
+                  </form>
+                ) : (
+                  ""
+                ),
+            },
+          };
+        })}
+        emptyMessage="No payroll runs yet."
+        searchPlaceholder="Search by employee, month, status…"
+      />
     </div>
   );
 }

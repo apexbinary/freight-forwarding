@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import { LeaveRequestForm } from "@/components/hr/LeaveRequestForm";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { createLeaveRequest, decideLeaveRequest } from "../actions";
 
 export default async function LeaveRequestsPage() {
@@ -26,56 +27,48 @@ export default async function LeaveRequestsPage() {
         action={createLeaveRequest}
         employees={employees.map((e) => ({ value: e.id, label: e.name }))}
       />
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Employee</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">From</th>
-              <th className="px-3 py-2 font-medium">To</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {requests.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-text-faint">
-                  No leave requests yet.
-                </td>
-              </tr>
-            )}
-            {requests.map((r) => (
-              <tr key={r.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{r.employee.name}</td>
-                <td className="px-3 py-2 text-text-dim">{r.leaveType}</td>
-                <td className="px-3 py-2 text-text-dim">{r.fromDate.toLocaleDateString()}</td>
-                <td className="px-3 py-2 text-text-dim">{r.toDate.toLocaleDateString()}</td>
-                <td className="px-3 py-2 text-text-dim">{r.status}</td>
-                <td className="px-3 py-2 text-right">
-                  {canEdit && r.status === "PENDING" && (
-                    <>
-                      <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
-                        <input type="hidden" name="status" value="APPROVED" />
-                        <button type="submit" className="mr-3 text-accent hover:underline">
-                          Approve
-                        </button>
-                      </form>
-                      <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
-                        <input type="hidden" name="status" value="REJECTED" />
-                        <button type="submit" className="text-danger hover:underline">
-                          Reject
-                        </button>
-                      </form>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "employee", label: "Employee" },
+          { key: "type", label: "Type" },
+          { key: "from", label: "From" },
+          { key: "to", label: "To" },
+          { key: "status", label: "Status" },
+          { key: "action", label: "", align: "right" },
+        ]}
+        rows={requests.map((r): SearchableRow => ({
+          key: r.id,
+          search: [r.employee.name, r.leaveType, r.status].filter(Boolean).join(" "),
+          cells: {
+            employee: r.employee.name,
+            type: <span className="text-text-dim">{r.leaveType}</span>,
+            from: <span className="text-text-dim">{r.fromDate.toLocaleDateString()}</span>,
+            to: <span className="text-text-dim">{r.toDate.toLocaleDateString()}</span>,
+            status: <span className="text-text-dim">{r.status}</span>,
+            action:
+              canEdit && r.status === "PENDING" ? (
+                <>
+                  <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
+                    <input type="hidden" name="status" value="APPROVED" />
+                    <button type="submit" className="mr-3 text-accent hover:underline">
+                      Approve
+                    </button>
+                  </form>
+                  <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
+                    <input type="hidden" name="status" value="REJECTED" />
+                    <button type="submit" className="text-danger hover:underline">
+                      Reject
+                    </button>
+                  </form>
+                </>
+              ) : (
+                ""
+              ),
+          },
+        }))}
+        emptyMessage="No leave requests yet."
+        searchPlaceholder="Search by employee, type, status…"
+      />
     </div>
   );
 }

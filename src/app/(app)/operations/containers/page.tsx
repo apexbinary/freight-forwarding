@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function OperationsContainersPage() {
   const session = await getSession();
@@ -16,48 +17,47 @@ export default async function OperationsContainersPage() {
     orderBy: { id: "desc" },
   });
 
+  const rows: SearchableRow[] = containers.map((c) => {
+    const refNo = c.booking.jobNo ?? c.booking.shipmentNo ?? c.booking.enquiryNo;
+    const latest = c.activities[0]
+      ? `${c.activities[0].activityType.replaceAll("_", " ")} — ${c.activities[0].activityDate.toLocaleDateString()}`
+      : "—";
+    return {
+      key: c.id,
+      search: [refNo, c.booking.clientOrg.name, c.containerNo, c.containerType?.isoCode, latest]
+        .filter(Boolean)
+        .join(" "),
+      cells: {
+        ref: (
+          <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
+            {refNo}
+          </Link>
+        ),
+        client: c.booking.clientOrg.name,
+        containerNo: <span className="text-text-dim">{c.containerNo ?? "—"}</span>,
+        type: <span className="text-text-dim">{c.containerType?.isoCode ?? "—"}</span>,
+        pcs: <span className="text-text-dim">{c.pcs ?? "—"}</span>,
+        latest: <span className="text-text-dim">{latest}</span>,
+      },
+    };
+  });
+
   return (
     <div>
       <h1 className="mb-4 text-lg font-semibold text-text">Container Operations</h1>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Job / Shipment No</th>
-              <th className="px-3 py-2 font-medium">Client</th>
-              <th className="px-3 py-2 font-medium">Container No</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Pcs</th>
-              <th className="px-3 py-2 font-medium">Latest Activity</th>
-            </tr>
-          </thead>
-          <tbody>
-            {containers.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-text-faint">
-                  No containers yet.
-                </td>
-              </tr>
-            )}
-            {containers.map((c) => (
-              <tr key={c.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
-                    {c.booking.jobNo ?? c.booking.shipmentNo ?? c.booking.enquiryNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text">{c.booking.clientOrg.name}</td>
-                <td className="px-3 py-2 text-text-dim">{c.containerNo ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{c.containerType?.isoCode ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">{c.pcs ?? "—"}</td>
-                <td className="px-3 py-2 text-text-dim">
-                  {c.activities[0] ? `${c.activities[0].activityType.replaceAll("_", " ")} — ${c.activities[0].activityDate.toLocaleDateString()}` : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "ref", label: "Job / Shipment No" },
+          { key: "client", label: "Client" },
+          { key: "containerNo", label: "Container No" },
+          { key: "type", label: "Type" },
+          { key: "pcs", label: "Pcs" },
+          { key: "latest", label: "Latest Activity" },
+        ]}
+        rows={rows}
+        emptyMessage="No containers yet."
+        searchPlaceholder="Search by job/shipment no, client, container no…"
+      />
     </div>
   );
 }

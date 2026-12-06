@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { jtmCodeFromSlug, VOUCHER_TYPE_LABELS } from "@/lib/documents/voucherTypes";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function VoucherListPage({
   params,
@@ -36,43 +37,32 @@ export default async function VoucherListPage({
         </Link>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">Voucher No</th>
-              <th className="px-3 py-2 font-medium">Date</th>
-              <th className="px-3 py-2 font-medium">Organization</th>
-              <th className="px-3 py-2 font-medium">Amount</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {vouchers.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-text-faint">
-                  No {label.toLowerCase()}s yet.
-                </td>
-              </tr>
-            )}
-            {vouchers.map((v) => (
-              <tr key={v.id} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2">
-                  <Link href={`/accounts/vouchers/${type}/${v.id}`} className="text-accent hover:underline">
-                    {v.voucherNo}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-text-dim">{v.voucherDate.toLocaleDateString()}</td>
-                <td className="px-3 py-2 text-text">{v.org.name}</td>
-                <td className="px-3 py-2 text-text">
-                  {v.currency.code} {v.amount.toString()}
-                </td>
-                <td className="px-3 py-2 text-text-dim">{v.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "voucherNo", label: "Voucher No" },
+          { key: "date", label: "Date" },
+          { key: "org", label: "Organization" },
+          { key: "amount", label: "Amount" },
+          { key: "status", label: "Status" },
+        ]}
+        rows={vouchers.map((v): SearchableRow => ({
+          key: v.id,
+          search: [v.voucherNo, v.org.name, v.currency.code, v.status].filter(Boolean).join(" "),
+          cells: {
+            voucherNo: (
+              <Link href={`/accounts/vouchers/${type}/${v.id}`} className="text-accent hover:underline">
+                {v.voucherNo}
+              </Link>
+            ),
+            date: <span className="text-text-dim">{v.voucherDate.toLocaleDateString()}</span>,
+            org: v.org.name,
+            amount: <>{v.currency.code} {v.amount.toString()}</>,
+            status: <span className="text-text-dim">{v.status}</span>,
+          },
+        }))}
+        emptyMessage={`No ${label.toLowerCase()}s yet.`}
+        searchPlaceholder="Search by voucher no, organization, status…"
+      />
     </div>
   );
 }

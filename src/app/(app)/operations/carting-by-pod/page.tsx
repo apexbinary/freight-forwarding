@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 
 export default async function CartingByPodPage() {
   const session = await getSession();
@@ -27,31 +28,19 @@ export default async function CartingByPodPage() {
       <h1 className="mb-1 text-lg font-semibold text-text">Sector/POD Wise Carting Report</h1>
       <p className="mb-4 text-sm text-text-dim">Carting activity counts grouped by Port of Discharge.</p>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-bg-1 text-text-dim">
-            <tr>
-              <th className="px-3 py-2 font-medium">POD</th>
-              <th className="px-3 py-2 font-medium">Carting Activities</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={2} className="px-3 py-6 text-center text-text-faint">
-                  No carting activity logged yet.
-                </td>
-              </tr>
-            )}
-            {rows.map((r) => (
-              <tr key={r.podLabel} className="border-t border-border-soft hover:bg-bg-1">
-                <td className="px-3 py-2 text-text">{r.podLabel}</td>
-                <td className="px-3 py-2 text-text-dim">{r.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SearchableTable
+        columns={[
+          { key: "pod", label: "POD" },
+          { key: "count", label: "Carting Activities" },
+        ]}
+        rows={rows.map((r): SearchableRow => ({
+          key: r.podLabel,
+          search: r.podLabel,
+          cells: { pod: r.podLabel, count: <span className="text-text-dim">{r.count}</span> },
+        }))}
+        emptyMessage="No carting activity logged yet."
+        searchPlaceholder="Search by POD…"
+      />
     </div>
   );
 }
