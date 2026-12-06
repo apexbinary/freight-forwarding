@@ -49,6 +49,7 @@ export async function createInvoiceVoucher(
     data: {
       companyId: session.companyId,
       branchId: session.branchId,
+      createdById: session.userId,
       jtmCode,
       voucherNo,
       orgId,
@@ -98,6 +99,7 @@ export async function createSimpleVoucher(
     data: {
       companyId: session.companyId,
       branchId: session.branchId,
+      createdById: session.userId,
       jtmCode,
       voucherNo,
       orgId,

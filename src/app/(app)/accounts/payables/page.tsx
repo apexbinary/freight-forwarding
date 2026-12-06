@@ -2,14 +2,40 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
+import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
+import type { Prisma } from "@/generated/prisma/client";
 
-export default async function PayablesPage() {
+export default async function PayablesPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
   const session = await getSession();
   if (!session) return null;
 
+  const sp = await searchParams;
+  const branchId = param(sp, "branchId");
+  const orgId = param(sp, "orgId");
+  const voucherNo = param(sp, "voucherNo");
+
+  const [branches, orgs] = await Promise.all([
+    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+  ]);
+
+  const where: Prisma.VoucherWhereInput = {
+    companyId: session.companyId,
+    jtmCode: "PURCHASE_INVOICE",
+    status: { not: "CANCELLED" },
+    ...(branchId ? { branchId } : {}),
+    ...(orgId ? { orgId } : {}),
+    ...(voucherNo ? { voucherNo: { contains: voucherNo, mode: "insensitive" } } : {}),
+  };
+
   const invoices = await prisma.voucher.findMany({
-    where: { companyId: session.companyId, jtmCode: "PURCHASE_INVOICE", status: { not: "CANCELLED" } },
-    include: { org: true, currency: true, allocationsReceived: true },
+    where,
+    include: { org: true, currency: true, allocationsReceived: true, branch: true },
     orderBy: { voucherDate: "asc" },
   });
 
@@ -21,6 +47,7 @@ export default async function PayablesPage() {
         voucherNo: inv.voucherNo,
         date: inv.voucherDate,
         orgName: inv.org.name,
+        branchName: inv.branch.name,
         currency: inv.currency.code,
         amount: Number(inv.amount),
         paid: allocated,
@@ -32,20 +59,31 @@ export default async function PayablesPage() {
 
   const totalOutstanding = rows.reduce((s, r) => s + r.outstanding, 0);
 
+  const fields: FilterFieldDef[] = [
+    { type: "select", name: "branchId", label: "Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
+    { type: "select", name: "orgId", label: "Vendor", options: orgs.map((o) => ({ value: o.id, label: o.name })) },
+    { type: "text", name: "voucherNo", label: "Invoice No" },
+  ];
+
   return (
     <div>
       <h1 className="mb-1 text-lg font-semibold text-text">Accounts Payable</h1>
       <p className="mb-4 text-sm text-text-dim">
-        Open Purchase Invoices (per-invoice outstanding, net of allocated payments).{" "}
+        Open Purchase Invoices (per-invoice outstanding, net of allocated payments) — no date range here, since
+        outstanding is always as-of-now, not scoped to a single day.{" "}
         <Link href="/accounts" className="text-accent hover:underline">
           Back to Accounts
         </Link>
       </p>
+
+      <FilterPanel showDateRange={false} fields={fields} values={{ branchId, orgId, voucherNo }} />
+
       <SearchableTable
         columns={[
           { key: "invoice", label: "Invoice" },
           { key: "date", label: "Date" },
           { key: "vendor", label: "Vendor" },
+          { key: "branch", label: "Branch" },
           { key: "amount", label: "Amount" },
           { key: "paid", label: "Paid" },
           { key: "outstanding", label: "Outstanding" },
@@ -61,18 +99,19 @@ export default async function PayablesPage() {
             ),
             date: <span className="text-text-dim">{r.date.toLocaleDateString()}</span>,
             vendor: r.orgName,
+            branch: <span className="text-text-dim">{r.branchName}</span>,
             amount: <span className="text-text-dim">{r.currency} {r.amount.toFixed(2)}</span>,
             paid: <span className="text-text-dim">{r.currency} {r.paid.toFixed(2)}</span>,
             outstanding: <span className="font-medium text-text">{r.currency} {r.outstanding.toFixed(2)}</span>,
           },
         }))}
         emptyMessage="Nothing outstanding."
-        searchPlaceholder="Search by invoice no, vendor, currency…"
+        searchPlaceholder="Refine within these results…"
         footer={
           rows.length > 0 ? (
             <tfoot>
               <tr className="border-t border-border bg-bg-1 font-medium text-text">
-                <td colSpan={5} className="px-3 py-2 text-right">
+                <td colSpan={6} className="px-3 py-2 text-right">
                   Total Outstanding
                 </td>
                 <td className="px-3 py-2">{totalOutstanding.toFixed(2)}</td>

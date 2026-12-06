@@ -32,6 +32,7 @@ export async function createEnquiry(_prev: { error?: string } | undefined, formD
     data: {
       companyId: session.companyId,
       branchId: session.branchId,
+      createdById: session.userId,
       department,
       enquiryNo,
       clientOrgId,

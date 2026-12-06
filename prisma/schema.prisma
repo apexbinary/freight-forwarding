@@ -147,6 +147,8 @@ model User {
   leaveDecisions    LeaveRequest[]
   aiExtractionJobs  AiExtractionJob[]
   notificationLogs  NotificationLog[]
+  bookingsCreated   Booking[] @relation("BookingCreatedBy")
+  vouchersCreated   Voucher[] @relation("VoucherCreatedBy")
 
   @@unique([companyId, username])
 }
@@ -721,6 +723,7 @@ model Booking {
   id        String @id @default(cuid())
   companyId String
   branchId  String
+  createdById String?
 
   department    Department
   enquiryNo     String
@@ -764,6 +767,7 @@ model Booking {
 
   company   Company @relation(fields: [companyId], references: [id])
   branch    Branch  @relation(fields: [branchId], references: [id])
+  createdBy User? @relation("BookingCreatedBy", fields: [createdById], references: [id])
   clientOrg Organization @relation("BookingClient", fields: [clientOrgId], references: [id])
   carrierOrg Organization? @relation("BookingCarrier", fields: [carrierOrgId], references: [id])
   por Location? @relation("BookingPor", fields: [porId], references: [id])
@@ -1016,6 +1020,7 @@ model Voucher {
   id         String        @id @default(cuid())
   companyId  String
   branchId   String
+  createdById String?
   jtmCode    JtmCode
   voucherNo  String
   voucherDate DateTime     @default(now())
@@ -1030,6 +1035,7 @@ model Voucher {
 
   company  Company  @relation(fields: [companyId], references: [id])
   branch   Branch   @relation(fields: [branchId], references: [id])
+  createdBy User? @relation("VoucherCreatedBy", fields: [createdById], references: [id])
   org      Organization @relation(fields: [orgId], references: [id])
   currency Currency @relation(fields: [currencyId], references: [id])
 
