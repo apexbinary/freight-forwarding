@@ -1084,6 +1084,12 @@ model Booking {
   transhipmentEta  DateTime?
   packageUnit      String?
 
+  // Added for Daily Collection Report - CFS (04 O4) and confirmed as a
+  // distinct column from declarationNo ("Declaration Number") on the BOE
+  // Dashboard grid (04 D2, which lists both "BOE No." and "Declaration
+  // Number" side by side) — not the same field under two labels.
+  boeNo String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1115,6 +1121,7 @@ model Booking {
   quotations       Quotation[]
   ediExports       EdiExport[]
   aiExtractionJobs AiExtractionJob[]
+  vouchers         Voucher[]
 
   @@unique([companyId, enquiryNo])
 }
@@ -1391,6 +1398,15 @@ model Voucher {
   status      VoucherStatus @default(CREATED)
   remarks     String?
 
+  // Added for Daily Collection Report - CFS (04 O4), confirmed 21-column
+  // invoice-voucher report. glDate/book/exRate have no existing home;
+  // bookingId is a direct link so the report's Job No/Shipment No/
+  // Department columns don't need an awkward join through BookingCharge.
+  glDate    DateTime?
+  book      String?
+  exRate    Decimal?  @db.Decimal(14, 6)
+  bookingId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1399,6 +1415,7 @@ model Voucher {
   createdBy User?        @relation("VoucherCreatedBy", fields: [createdById], references: [id])
   org       Organization @relation(fields: [orgId], references: [id])
   currency  Currency     @relation(fields: [currencyId], references: [id])
+  booking   Booking?     @relation(fields: [bookingId], references: [id])
 
   saleChargeLines BookingCharge[] @relation("SaleVoucherLines")
   costChargeLines BookingCharge[] @relation("CostVoucherLines")
@@ -1487,6 +1504,12 @@ model GLEntry {
   credit    Decimal  @default(0) @db.Decimal(14, 2)
   remarks   String?
   createdAt DateTime @default(now())
+
+  // Added for Daily Collection Report - CFS (04 O4) — the report shows
+  // both local (debit/credit above) and foreign-currency Dr/Cr amounts
+  // per GL line.
+  fcyDebit  Decimal? @db.Decimal(14, 2)
+  fcyCredit Decimal? @db.Decimal(14, 2)
 
   company Company        @relation(fields: [companyId], references: [id])
   voucher Voucher        @relation(fields: [voucherId], references: [id], onDelete: Cascade)
