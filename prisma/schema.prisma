@@ -78,6 +78,7 @@ model Branch {
   organizations    Organization[]
   leaveRequests    LeaveRequest[]
   onlineTariffs    OnlineTariff[]
+  vouchersAsControllingBranch Voucher[] @relation("VoucherControllingBranch")
 
   @@unique([companyId, code])
 }
@@ -163,6 +164,7 @@ model User {
   bookingsAsSalesCoordinator   Booking[]          @relation("BookingSalesCoordinator")
   bookingsAsEBookingUser       Booking[]          @relation("BookingEBookingUser")
   vouchersCreated              Voucher[]          @relation("VoucherCreatedBy")
+  vouchersUpdated              Voucher[]          @relation("VoucherUpdatedBy")
   salesCallSheetsAsSalesPerson SalesCallSheet[]   @relation("SalesCallSheetSalesPerson")
   salesCallSheetsCreated       SalesCallSheet[]   @relation("SalesCallSheetCreatedBy")
   salesLeadsCreated            SalesLead[]        @relation("SalesLeadCreatedBy")
@@ -1424,15 +1426,44 @@ model Voucher {
   exRate    Decimal?  @db.Decimal(14, 6)
   bookingId String?
 
+  // Added for the Accounts "All Vouchers" list (04 AC1), confirmed
+  // 43-column/14-filter generic voucher-list template. fcyAmount is the
+  // header-level foreign-currency equivalent of `amount` (both Dr and Cr
+  // amount columns in 04 always equal the voucher's own total for a
+  // balanced voucher, local and FCY respectively, confirmed across all
+  // sample rows — no need to aggregate GLEntry lines separately for
+  // this list). coaId is a direct header-level control-account field
+  // (04 has a dedicated COA filter distinct from the generic Account
+  // filter). controllingBranchId is confirmed distinct from branchId
+  // (04 Operation Dashboard's Controlling Branch filter, same finding).
+  updatedById         String?
+  controllingBranchId String?
+  coaId               String?
+  fcyAmount           Decimal?  @db.Decimal(14, 2)
+  receivedFromPaidTo  String?
+  period              String?
+  refNo               String?
+  refDate             DateTime?
+  paymentMode         String?
+  chequeRefNo         String?
+  chequeRefDate       DateTime?
+  irnNo               String?
+  reversalNote        String?
+  vatInvoiceNo        String?
+  vatInvoiceDate      DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company   Company      @relation(fields: [companyId], references: [id])
-  branch    Branch       @relation(fields: [branchId], references: [id])
-  createdBy User?        @relation("VoucherCreatedBy", fields: [createdById], references: [id])
-  org       Organization @relation(fields: [orgId], references: [id])
-  currency  Currency     @relation(fields: [currencyId], references: [id])
-  booking   Booking?     @relation(fields: [bookingId], references: [id])
+  company           Company         @relation(fields: [companyId], references: [id])
+  branch            Branch          @relation(fields: [branchId], references: [id])
+  createdBy         User?           @relation("VoucherCreatedBy", fields: [createdById], references: [id])
+  updatedBy         User?           @relation("VoucherUpdatedBy", fields: [updatedById], references: [id])
+  org               Organization    @relation(fields: [orgId], references: [id])
+  currency          Currency        @relation(fields: [currencyId], references: [id])
+  booking           Booking?        @relation(fields: [bookingId], references: [id])
+  controllingBranch Branch?         @relation("VoucherControllingBranch", fields: [controllingBranchId], references: [id])
+  coa               ChartOfAccount? @relation(fields: [coaId], references: [id])
 
   saleChargeLines BookingCharge[] @relation("SaleVoucherLines")
   costChargeLines BookingCharge[] @relation("CostVoucherLines")
@@ -1548,6 +1579,7 @@ model ChartOfAccount {
 
   company   Company   @relation(fields: [companyId], references: [id])
   glEntries GLEntry[]
+  vouchersAsCoa Voucher[]
 
   @@unique([companyId, code])
 }
