@@ -11,20 +11,36 @@ export async function listMasterRows(key: string, companyId: string, status?: St
   switch (key) {
     case "countries": {
       const rows = await prisma.country.findMany({ orderBy: { name: "asc" } });
-      return rows.map((r) => ({ id: r.id, name: r.name, iso2: r.iso2, iso3: r.iso3 }));
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        iso2: r.iso2,
+        iso3: r.iso3,
+        status: r.status,
+        shortName: r.shortName ?? null,
+      }));
     }
     case "cities": {
       const rows = await prisma.city.findMany({ include: { country: true }, orderBy: { name: "asc" } });
       return rows.map((r) => ({
         id: r.id,
+        code: r.code ?? null,
         name: r.name,
         countryName: r.country.name,
         stateCode: r.stateCode ?? null,
+        status: r.status,
       }));
     }
     case "currencies": {
       const rows = await prisma.currency.findMany({ orderBy: { code: "asc" } });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, symbol: r.symbol ?? null }));
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        symbol: r.symbol ?? null,
+        status: r.status,
+        decimalPlaces: r.decimalPlaces ?? null,
+      }));
     }
     case "container-types": {
       const rows = await prisma.containerType.findMany({ orderBy: { isoCode: "asc" } });
@@ -34,6 +50,7 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         name: r.name,
         teu: r.teu.toString(),
         group: r.group ?? null,
+        status: r.status,
       }));
     }
     case "locations": {
@@ -49,6 +66,7 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         name: r.name,
         countryName: r.country.name,
         status: r.status,
+        iataCode: r.iataCode ?? null,
       }));
     }
     case "commodities": {
@@ -58,6 +76,7 @@ export async function listMasterRows(key: string, companyId: string, status?: St
       });
       return rows.map((r) => ({
         id: r.id,
+        code: r.code ?? null,
         description: r.description,
         hsCode: r.hsCode ?? null,
         category: r.category ?? null,
@@ -110,6 +129,7 @@ export async function listMasterRows(key: string, companyId: string, status?: St
       });
       return rows.map((r) => ({
         id: r.id,
+        code: r.code ?? null,
         name: r.name,
         imoNumber: r.imoNumber ?? null,
         flag: r.flag ?? null,
@@ -130,19 +150,20 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         podName: r.pod.code,
         etd: fmtDate(r.etd),
         eta: fmtDate(r.eta),
+        status: r.status,
       }));
     }
     case "zones": {
       const rows = await prisma.zone.findMany({ orderBy: { code: "asc" } });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
     }
     case "regions": {
       const rows = await prisma.region.findMany({ orderBy: { code: "asc" } });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
     }
     case "rate-basis": {
       const rows = await prisma.rateBasis.findMany({ orderBy: { code: "asc" } });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status, type: r.type ?? null }));
     }
     case "hs-codes": {
       const rows = await prisma.hsCode.findMany({ orderBy: { code: "asc" } });
@@ -152,11 +173,12 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         name: r.name,
         section: r.section ?? null,
         chapter: r.chapter ?? null,
+        status: r.status,
       }));
     }
     case "packs": {
       const rows = await prisma.packType.findMany({ orderBy: { code: "asc" } });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
     }
     case "divisions": {
       const rows = await prisma.division.findMany({
@@ -170,14 +192,14 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         where: { companyId, ...(status ? { status } : {}) },
         orderBy: { name: "asc" },
       });
-      return rows.map((r) => ({ id: r.id, name: r.name, status: r.status }));
+      return rows.map((r) => ({ id: r.id, code: r.code ?? null, name: r.name, status: r.status }));
     }
     case "categories": {
       const rows = await prisma.categoryMaster.findMany({
         where: { companyId, ...(status ? { status } : {}) },
         orderBy: { code: "asc" },
       });
-      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status }));
+      return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status, master: r.master ?? null }));
     }
     case "organization-groups": {
       const rows = await prisma.organizationGroup.findMany({
@@ -191,7 +213,7 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         where: { companyId, ...(status ? { status } : {}) },
         orderBy: { name: "asc" },
       });
-      return rows.map((r) => ({ id: r.id, type: r.type, name: r.name, status: r.status }));
+      return rows.map((r) => ({ id: r.id, code: r.code ?? null, type: r.type, name: r.name, status: r.status }));
     }
     default:
       return [];
@@ -217,12 +239,27 @@ export async function listMasterRawRecords(
     }
     case "currencies": {
       const rows = await prisma.currency.findMany();
-      for (const r of rows) out[r.id] = { ...r };
+      for (const r of rows) out[r.id] = { ...r, numberToBasic: r.numberToBasic?.toString() ?? null };
       break;
     }
     case "container-types": {
       const rows = await prisma.containerType.findMany();
-      for (const r of rows) out[r.id] = { ...r, teu: r.teu.toString() };
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          teu: r.teu.toString(),
+          interiorWidthM: r.interiorWidthM?.toString() ?? null,
+          interiorHeightM: r.interiorHeightM?.toString() ?? null,
+          interiorLengthM: r.interiorLengthM?.toString() ?? null,
+          volumeCbm: r.volumeCbm?.toString() ?? null,
+          volumeCft: r.volumeCft?.toString() ?? null,
+          grossWeightKg: r.grossWeightKg?.toString() ?? null,
+          grossWeightLb: r.grossWeightLb?.toString() ?? null,
+          tareWeightKg: r.tareWeightKg?.toString() ?? null,
+          tareWeightLb: r.tareWeightLb?.toString() ?? null,
+          payloadWeightKg: r.payloadWeightKg?.toString() ?? null,
+          payloadWeightLb: r.payloadWeightLb?.toString() ?? null,
+        };
       break;
     }
     case "locations": {
@@ -232,7 +269,12 @@ export async function listMasterRawRecords(
     }
     case "commodities": {
       const rows = await prisma.commodity.findMany({ where: { companyId } });
-      for (const r of rows) out[r.id] = { ...r };
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          reeferMinTemp: r.reeferMinTemp?.toString() ?? null,
+          reeferMaxTemp: r.reeferMaxTemp?.toString() ?? null,
+        };
       break;
     }
     case "charge-masters": {
@@ -252,7 +294,14 @@ export async function listMasterRawRecords(
     }
     case "vessels": {
       const rows = await prisma.vessel.findMany({ where: { companyId } });
-      for (const r of rows) out[r.id] = { ...r };
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          draught: r.draught?.toString() ?? null,
+          draughtWeight: r.draughtWeight?.toString() ?? null,
+          grossTonnage: r.grossTonnage?.toString() ?? null,
+          netTonnage: r.netTonnage?.toString() ?? null,
+        };
       break;
     }
     case "voyages": {
@@ -321,24 +370,56 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       return prisma.country.findUnique({ where: { id } });
     case "cities":
       return prisma.city.findUnique({ where: { id } });
-    case "currencies":
-      return prisma.currency.findUnique({ where: { id } });
+    case "currencies": {
+      const r = await prisma.currency.findUnique({ where: { id } });
+      return r ? { ...r, numberToBasic: r.numberToBasic?.toString() ?? null } : null;
+    }
     case "container-types": {
       const r = await prisma.containerType.findUnique({ where: { id } });
-      return r ? { ...r, teu: r.teu.toString() } : null;
+      return r
+        ? {
+            ...r,
+            teu: r.teu.toString(),
+            interiorWidthM: r.interiorWidthM?.toString() ?? null,
+            interiorHeightM: r.interiorHeightM?.toString() ?? null,
+            interiorLengthM: r.interiorLengthM?.toString() ?? null,
+            volumeCbm: r.volumeCbm?.toString() ?? null,
+            volumeCft: r.volumeCft?.toString() ?? null,
+            grossWeightKg: r.grossWeightKg?.toString() ?? null,
+            grossWeightLb: r.grossWeightLb?.toString() ?? null,
+            tareWeightKg: r.tareWeightKg?.toString() ?? null,
+            tareWeightLb: r.tareWeightLb?.toString() ?? null,
+            payloadWeightKg: r.payloadWeightKg?.toString() ?? null,
+            payloadWeightLb: r.payloadWeightLb?.toString() ?? null,
+          }
+        : null;
     }
     case "locations":
       return prisma.location.findUnique({ where: { id } });
-    case "commodities":
-      return prisma.commodity.findUnique({ where: { id } });
+    case "commodities": {
+      const r = await prisma.commodity.findUnique({ where: { id } });
+      return r
+        ? { ...r, reeferMinTemp: r.reeferMinTemp?.toString() ?? null, reeferMaxTemp: r.reeferMaxTemp?.toString() ?? null }
+        : null;
+    }
     case "charge-masters":
       return prisma.chargeMaster.findUnique({ where: { id } });
     case "chart-of-accounts":
       return prisma.chartOfAccount.findUnique({ where: { id } });
     case "edi-formats":
       return prisma.ediFormat.findUnique({ where: { id } });
-    case "vessels":
-      return prisma.vessel.findUnique({ where: { id } });
+    case "vessels": {
+      const r = await prisma.vessel.findUnique({ where: { id } });
+      return r
+        ? {
+            ...r,
+            draught: r.draught?.toString() ?? null,
+            draughtWeight: r.draughtWeight?.toString() ?? null,
+            grossTonnage: r.grossTonnage?.toString() ?? null,
+            netTonnage: r.netTonnage?.toString() ?? null,
+          }
+        : null;
+    }
     case "voyages": {
       const r = await prisma.voyage.findUnique({ where: { id } });
       if (!r) return null;

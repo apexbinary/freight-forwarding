@@ -342,11 +342,24 @@ model Country {
   iso3 String @unique
   name String
 
+  // 04-reference-field-inventory.md "Create forms" > Country Details.
+  shortName       String?
+  status          Status  @default(ACTIVE)
+  regionId        String?
+  awbCurrencyId   String?
+  localCurrencyId String?
+  dialingCode     String?
+  isoUnM49Code    String?
+  remarks         String?
+
   cities                City[]
   locations             Location[]
   organizations         Organization[]
   organizationAddresses OrganizationAddress[]
   salesLeads            SalesLead[]
+  region                Region?               @relation(fields: [regionId], references: [id])
+  awbCurrency           Currency?             @relation("CountryAwbCurrency", fields: [awbCurrencyId], references: [id])
+  localCurrency         Currency?             @relation("CountryLocalCurrency", fields: [localCurrencyId], references: [id])
 }
 
 model City {
@@ -354,6 +367,15 @@ model City {
   countryId String
   name      String
   stateCode String?
+
+  // 04-reference-field-inventory.md "Create forms" > City Details.
+  code         String?
+  status       Status  @default(ACTIVE)
+  stateName    String?
+  districtCode String?
+  districtName String?
+  timeZone     String?
+  remarks      String?
 
   country               Country               @relation(fields: [countryId], references: [id])
   locations             Location[]
@@ -374,8 +396,21 @@ model Location {
   cityId    String?
   status    Status       @default(ACTIVE)
 
+  // 04-reference-field-inventory.md "Create forms" > Airport/Seaport/
+  // Landport/Port Details — shared across all four since they're one table.
+  blName     String?
+  iataCode   String?
+  isoCode    String?
+  ediCode    String?
+  regionId   String?
+  zoneId     String?
+  blNoPrefix String? // Port Edit only, nullable for Airport/Seaport/Landport
+  remarks    String?
+
   country Country @relation(fields: [countryId], references: [id])
   city    City?   @relation(fields: [cityId], references: [id])
+  region  Region? @relation(fields: [regionId], references: [id])
+  zone    Zone?   @relation(fields: [zoneId], references: [id])
 
   voyagesAsPol Voyage[] @relation("VoyagePol")
   voyagesAsPod Voyage[] @relation("VoyagePod")
@@ -406,11 +441,28 @@ model Currency {
   name   String
   symbol String?
 
-  exchangeRates        ExchangeRate[]
-  organizationAccounts OrganizationAccount[]
-  bookingCharges       BookingCharge[]
-  vouchers             Voucher[]
-  rateCharges          RateCharge[]
+  // 04-reference-field-inventory.md "Create forms" > Currency Details.
+  status              Status   @default(ACTIVE)
+  decimalPlaces       Int?
+  numberToBasic       Decimal? @db.Decimal(12, 4)
+  shortName           String?
+  prefix              String?
+  suffix              String?
+  icon                String?
+  ediCode             String?
+  languagePrefix      String?
+  languageSuffix      String?
+  languagePrefixAddon String?
+  languageSuffixAddon String?
+  remarks             String?
+
+  exchangeRates            ExchangeRate[]
+  organizationAccounts     OrganizationAccount[]
+  bookingCharges           BookingCharge[]
+  vouchers                 Voucher[]
+  rateCharges              RateCharge[]
+  countriesAsAwbCurrency   Country[]             @relation("CountryAwbCurrency")
+  countriesAsLocalCurrency Country[]             @relation("CountryLocalCurrency")
 }
 
 model ContainerType {
@@ -420,13 +472,40 @@ model ContainerType {
   teu     Decimal @db.Decimal(4, 2)
   group   String? // DRY / REEFER / OPEN TOP / FLAT RACK / TANK
 
+  // 04-reference-field-inventory.md "Create forms" > Container Type Details.
+  typeCode        String?  @default("BOX")
+  status          Status   @default(ACTIVE)
+  size            String?
+  interiorWidthM  Decimal? @db.Decimal(8, 3)
+  interiorHeightM Decimal? @db.Decimal(8, 3)
+  interiorLengthM Decimal? @db.Decimal(8, 3)
+  isHighCube      Boolean  @default(false)
+  volumeCbm       Decimal? @db.Decimal(10, 3)
+  volumeCft       Decimal? @db.Decimal(10, 3)
+  mpciIsoCode     String?
+  ediCode         String?
+  grossWeightKg   Decimal? @db.Decimal(10, 2)
+  grossWeightLb   Decimal? @db.Decimal(10, 2)
+  tareWeightKg    Decimal? @db.Decimal(10, 2)
+  tareWeightLb    Decimal? @db.Decimal(10, 2)
+  payloadWeightKg Decimal? @db.Decimal(10, 2)
+  payloadWeightLb Decimal? @db.Decimal(10, 2)
+  remarks         String?
+
   bookingContainers BookingContainer[]
+  rateBasisEntries  RateBasis[]
 }
 
 model Zone {
   id   String @id @default(cuid())
   code String @unique
   name String
+
+  // 04-reference-field-inventory.md "Create forms" > Zone Details.
+  status  Status  @default(ACTIVE)
+  remarks String?
+
+  locations Location[]
 }
 
 model Region {
@@ -434,13 +513,33 @@ model Region {
   code String @unique
   name String
 
+  // 04-reference-field-inventory.md "Create forms" > Region Details.
+  status  Status  @default(ACTIVE)
+  remarks String?
+
   salesBudgets SalesBudget[]
+  countries    Country[]
+  locations    Location[]
 }
 
 model RateBasis {
   id   String @id @default(cuid())
   code String @unique // e.g. EA, F
   name String // e.g. Per Pallet, Per Cubic Feet
+
+  // 04-reference-field-inventory.md "Create forms" > Rate Basis Details.
+  // TODO: the form's listed formula fields (BLP_VOLUME, BLP_GWEIGHT, etc.)
+  // are reference info shown on the form, not per-record stored values —
+  // not modeled as columns.
+  languageName      String?
+  status            Status  @default(ACTIVE)
+  ediCode           String?
+  calculationMethod String?
+  type              String?
+  containerTypeId   String?
+  remarks           String?
+
+  containerType ContainerType? @relation(fields: [containerTypeId], references: [id])
 }
 
 model HsCode {
@@ -451,12 +550,22 @@ model HsCode {
   chapter    String?
   heading    String?
   subHeading String?
+
+  // 04-reference-field-inventory.md "Create forms" > HS Code Edit.
+  status  Status  @default(ACTIVE)
+  unit    String?
+  remarks String?
 }
 
 model PackType {
   id   String @id @default(cuid())
   code String @unique
   name String // e.g. Bundles, Bags, Boxes, Pallets
+
+  // 04-reference-field-inventory.md "Create forms" > Pack Details.
+  ediCode String?
+  status  Status  @default(ACTIVE)
+  remarks String?
 }
 
 // ---------------------------------------------------------------------------
@@ -533,6 +642,7 @@ model Organization {
   salesCallSheetsAsClient SalesCallSheet[] @relation("SalesCallSheetClient")
   salesBudgetsAsClient    SalesBudget[]    @relation("SalesBudgetClient")
   salesBudgetsAsCarrier   SalesBudget[]    @relation("SalesBudgetCarrier")
+  clauseMastersAsCarrier  ClauseMaster[]
 
   @@unique([companyId, code])
 }
@@ -662,6 +772,19 @@ model Commodity {
   category    String?
   status      Status  @default(ACTIVE)
 
+  // 04-reference-field-inventory.md "Create forms" > Commodity Edit.
+  code                    String?
+  type                    String?  @default("Group")
+  isHazardous             Boolean  @default(false)
+  isPerishable            Boolean  @default(false)
+  isFlammable             Boolean  @default(false)
+  isTimber                Boolean  @default(false)
+  reeferMinTemp           Decimal? @db.Decimal(6, 2)
+  reeferMaxTemp           Decimal? @db.Decimal(6, 2)
+  hasContainerVentilation Boolean  @default(false)
+  nmfcClass               String?
+  remarks                 String?
+
   company Company @relation(fields: [companyId], references: [id])
 
   bookingContainers BookingContainer[]
@@ -705,6 +828,24 @@ model Vessel {
   flag      String?
   status    Status  @default(ACTIVE)
 
+  // 04-reference-field-inventory.md "Create forms" > Vessel Edit.
+  code          String?
+  vesselIdNo    String? // the form's own "Vessel ID" field, distinct from the row id
+  type          String?
+  nationality   String?
+  builtOnYear   Int?
+  size          String?
+  draught       Decimal? @db.Decimal(8, 2)
+  draughtWeight Decimal? @db.Decimal(10, 2)
+  grossTonnage  Decimal? @db.Decimal(10, 2)
+  netTonnage    Decimal? @db.Decimal(10, 2)
+  owner         String?
+  manager       String?
+  placeOfBuild  String?
+  builder       String?
+  callsign      String?
+  remarks       String?
+
   company  Company   @relation(fields: [companyId], references: [id])
   voyages  Voyage[]
   bookings Booking[]
@@ -718,6 +859,14 @@ model Voyage {
   podId    String
   etd      DateTime?
   eta      DateTime?
+
+  // 04-reference-field-inventory.md "Create forms" > Voyage Master Edit.
+  // TODO: "Exception Charge List" (a two-list of charge names/codes) isn't
+  // modeled — no confirmed storage shape for a per-voyage charge exception
+  // list, and charges already exist as their own master (ChargeMaster).
+  smeAccountName String?
+  status         Status  @default(ACTIVE)
+  remarks        String?
 
   vessel Vessel   @relation(fields: [vesselId], references: [id])
   pol    Location @relation("VoyagePol", fields: [polId], references: [id])
@@ -1050,6 +1199,9 @@ model Division {
   name      String // e.g. Freight Forwarding, Warehouse
   status    Status @default(ACTIVE)
 
+  // 04-reference-field-inventory.md "Create forms" > Division Details.
+  remarks String?
+
   company Company @relation(fields: [companyId], references: [id])
 
   @@unique([companyId, code])
@@ -1060,6 +1212,10 @@ model Designation {
   companyId String
   name      String // e.g. Manager, Chairman, HR, Admin
   status    Status @default(ACTIVE)
+
+  // 04-reference-field-inventory.md "Create forms" > Designation Details.
+  code    String?
+  remarks String?
 
   company Company @relation(fields: [companyId], references: [id])
 
@@ -1073,6 +1229,14 @@ model CategoryMaster {
   name      String // e.g. Origin Agent, Delivery Agent, Shipper
   status    Status @default(ACTIVE)
 
+  // 04-reference-field-inventory.md "Masters" > Category Master (inline
+  // grid: Code, Name, Status, Master, Remarks).
+  // TODO: "Master" column's exact semantics aren't confirmed (a parent
+  // category reference vs. a top-level flag) — stored as free text pending
+  // confirmation, not a guessed self-relation.
+  master  String?
+  remarks String?
+
   company Company @relation(fields: [companyId], references: [id])
 
   @@unique([companyId, code])
@@ -1085,6 +1249,10 @@ model OrganizationGroup {
   name      String
   type      String?
   status    Status  @default(ACTIVE)
+
+  // 04-reference-field-inventory.md "Create forms" > Organization Group Details.
+  website String?
+  remarks String?
 
   company       Company        @relation(fields: [companyId], references: [id])
   organizations Organization[]
@@ -1106,7 +1274,14 @@ model ClauseMaster {
   text      String?
   status    Status     @default(ACTIVE)
 
-  company Company @relation(fields: [companyId], references: [id])
+  // 04-reference-field-inventory.md "Create forms" > Clause Master Edit.
+  code            String?
+  carrierOrgId    String?
+  stampIdentifier String?
+  remarks         String?
+
+  company    Company       @relation(fields: [companyId], references: [id])
+  carrierOrg Organization? @relation(fields: [carrierOrgId], references: [id])
 }
 
 model EdiExport {
