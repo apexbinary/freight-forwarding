@@ -61,6 +61,10 @@ function employeeData(formData: FormData) {
     molId: optionalString(formData, "molId"),
     bankRoutingCode: optionalString(formData, "bankRoutingCode"),
     ibanNo: optionalString(formData, "ibanNo"),
+    uanNo: optionalString(formData, "uanNo"),
+    panNo: optionalString(formData, "panNo"),
+    bankName: optionalString(formData, "bankName"),
+    bankAccountName: optionalString(formData, "bankAccountName"),
     remarks: optionalString(formData, "remarks"),
   };
 }

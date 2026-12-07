@@ -485,6 +485,7 @@ model Currency {
   rateCharges              RateCharge[]
   countriesAsAwbCurrency   Country[]             @relation("CountryAwbCurrency")
   countriesAsLocalCurrency Country[]             @relation("CountryLocalCurrency")
+  salaryPayments           SalaryPayment[]
 }
 
 model ContainerType {
@@ -1718,6 +1719,10 @@ model Employee {
   molId           String?
   bankRoutingCode String?
   ibanNo          String?
+  uanNo           String?
+  panNo           String?
+  bankName        String?
+  bankAccountName String?
   remarks         String?
 
   company        Company         @relation(fields: [companyId], references: [id])
@@ -1794,8 +1799,28 @@ model SalaryPayment {
   remarks    String?
   createdAt  DateTime            @default(now())
 
-  company  Company  @relation(fields: [companyId], references: [id])
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // 04-reference-field-inventory.md "Pay Roll" result columns. Voucher No.
+  // is stored as plain text here, not a real Voucher relation — Payroll
+  // deliberately isn't wired into the generic Voucher/GL engine (see note
+  // above the AI-document-extraction block further down).
+  salaryDate   DateTime?
+  clDays       Int?
+  plDays       Int?
+  slDays       Int?
+  workingDays  Int?
+  earnings     Decimal?  @db.Decimal(12, 2)
+  deductions   Decimal?  @db.Decimal(12, 2)
+  currencyId   String?
+  drCr         String?
+  paymentType  String?
+  payName      String?
+  chequeRefNo  String?
+  chequeRefDate DateTime?
+  voucherNo    String?
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  currency Currency? @relation(fields: [currencyId], references: [id])
 
   @@unique([employeeId, month])
 }

@@ -42,6 +42,10 @@ type Values = {
   molId?: string | null;
   bankRoutingCode?: string | null;
   ibanNo?: string | null;
+  uanNo?: string | null;
+  panNo?: string | null;
+  bankName?: string | null;
+  bankAccountName?: string | null;
   remarks?: string | null;
 
   monthlySalary?: string | null;
@@ -254,6 +258,18 @@ export function EmployeeForm({
         </Field>
         <Field label="IBAN No">
           <input name="ibanNo" defaultValue={v.ibanNo ?? ""} />
+        </Field>
+        <Field label="UAN No">
+          <input name="uanNo" defaultValue={v.uanNo ?? ""} />
+        </Field>
+        <Field label="PAN No">
+          <input name="panNo" defaultValue={v.panNo ?? ""} />
+        </Field>
+        <Field label="Bank Name">
+          <input name="bankName" defaultValue={v.bankName ?? ""} />
+        </Field>
+        <Field label="Bank Account Name">
+          <input name="bankAccountName" defaultValue={v.bankAccountName ?? ""} />
         </Field>
         <div className="sm:col-span-2 lg:col-span-4">
           <Field label="Remarks">

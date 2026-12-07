@@ -68,6 +68,10 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
           molId: employee.molId,
           bankRoutingCode: employee.bankRoutingCode,
           ibanNo: employee.ibanNo,
+          uanNo: employee.uanNo,
+          panNo: employee.panNo,
+          bankName: employee.bankName,
+          bankAccountName: employee.bankAccountName,
           remarks: employee.remarks,
         }}
       />
