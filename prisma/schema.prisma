@@ -168,6 +168,7 @@ model User {
   rateChargesCreated           RateCharge[]       @relation("RateChargeCreatedBy")
   salesBudgetsAsSalesman       SalesBudget[]      @relation("SalesBudgetSalesman")
   salesBudgetsCreated          SalesBudget[]      @relation("SalesBudgetCreatedBy")
+  quotationsCreated            Quotation[]        @relation("QuotationCreatedBy")
 
   @@unique([companyId, username])
 }
@@ -987,6 +988,11 @@ enum PartyType {
   TRANSPORTER
   CARRIER
   OTHER
+  // Added for the All Quotations list (04 Q1) — confirmed as two
+  // distinct columns (Origin Agent, Destination Agent), not the
+  // generic AGENT role above.
+  ORIGIN_AGENT
+  DESTINATION_AGENT
 }
 
 enum QuotationStatus {
@@ -1460,11 +1466,17 @@ model Quotation {
   validTo   DateTime?
   remarks   String?
 
+  // Added for the All Quotations list (04 Q1) — "Created User Name" and
+  // "Latest Comments" columns have no existing home on Quotation.
+  createdById    String?
+  latestComment  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id])
-  booking Booking @relation(fields: [bookingId], references: [id])
+  company   Company @relation(fields: [companyId], references: [id])
+  booking   Booking @relation(fields: [bookingId], references: [id])
+  createdBy User?   @relation("QuotationCreatedBy", fields: [createdById], references: [id])
 
   @@unique([companyId, quoteNo])
 }

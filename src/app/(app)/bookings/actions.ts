@@ -99,7 +99,7 @@ export async function generateQuotation(bookingId: string) {
 
   const quoteNo = await nextQuoteNo(session.companyId);
   const quotation = await prisma.quotation.create({
-    data: { companyId: session.companyId, bookingId, quoteNo },
+    data: { companyId: session.companyId, bookingId, quoteNo, createdById: session.userId },
   });
 
   await recordAudit({
