@@ -75,6 +75,7 @@ model Branch {
   vouchers         Voucher[]
   employees        Employee[]
   organizations    Organization[]
+  leaveRequests    LeaveRequest[]
 
   @@unique([companyId, code])
 }
@@ -1561,6 +1562,7 @@ model Employee {
   departmentHead Employee?       @relation("EmployeeDepartmentHead", fields: [departmentHeadId], references: [id])
   subordinates   Employee[]      @relation("EmployeeDepartmentHead")
   leaveRequests  LeaveRequest[]
+  leaveRequestsAsDepartmentHead LeaveRequest[] @relation("LeaveRequestDepartmentHead")
   salaryPayments SalaryPayment[]
 
   @@unique([companyId, employeeCode])
@@ -1577,6 +1579,7 @@ enum LeaveStatus {
   PENDING
   APPROVED
   REJECTED
+  CANCELLED
 }
 
 model LeaveRequest {
@@ -1592,9 +1595,24 @@ model LeaveRequest {
   decidedById String?
   decidedAt   DateTime?
 
-  company   Company  @relation(fields: [companyId], references: [id])
-  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  decidedBy User?    @relation(fields: [decidedById], references: [id])
+  branchId                String?
+  noOfDays                Int?
+  dateOfReturnToWork      DateTime?
+  salaryAdvanceRequired   Boolean?  @default(false)
+  contactDetail           String?
+  departmentHeadId        String?
+  clAvailableDays         Int?
+  annualAvailableDays     Int?
+  balanceLeaveEntitlement Int?
+  leaveApprovedFrom       DateTime?
+  leaveApprovedTo         DateTime?
+  remarks                 String?
+
+  company        Company   @relation(fields: [companyId], references: [id])
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decidedBy      User?     @relation(fields: [decidedById], references: [id])
+  branch         Branch?   @relation(fields: [branchId], references: [id])
+  departmentHead Employee? @relation("LeaveRequestDepartmentHead", fields: [departmentHeadId], references: [id])
 }
 
 enum SalaryPaymentStatus {

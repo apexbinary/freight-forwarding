@@ -159,21 +159,36 @@ export async function createLeaveRequest(_prev: { error?: string } | undefined, 
   }
 
   const employeeId = String(formData.get("employeeId") ?? "");
+  const branchId = String(formData.get("branchId") ?? "");
   const leaveType = String(formData.get("leaveType") ?? "");
   const fromDate = String(formData.get("fromDate") ?? "");
   const toDate = String(formData.get("toDate") ?? "");
-  if (!employeeId || !leaveType || !fromDate || !toDate) {
-    return { error: "Employee, leave type, and dates are required." };
+  if (!employeeId || !branchId || !leaveType || !fromDate || !toDate) {
+    return { error: "Employee, branch, leave type, and dates are required." };
   }
+
+  const from = new Date(fromDate);
+  const to = new Date(toDate);
+  const noOfDays = optionalInt(formData, "noOfDays") ?? Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
 
   const request = await prisma.leaveRequest.create({
     data: {
       companyId: session.companyId,
       employeeId,
+      branchId,
       leaveType: leaveType as LeaveType,
-      fromDate: new Date(fromDate),
-      toDate: new Date(toDate),
-      reason: String(formData.get("reason") ?? "") || null,
+      fromDate: from,
+      toDate: to,
+      noOfDays,
+      dateOfReturnToWork: optionalDate(formData, "dateOfReturnToWork"),
+      departmentHeadId: optionalString(formData, "departmentHeadId"),
+      status: (String(formData.get("leaveStatus") ?? "PENDING") as LeaveStatus),
+      salaryAdvanceRequired: formData.get("salaryAdvanceRequired") === "true",
+      contactDetail: optionalString(formData, "contactDetail"),
+      clAvailableDays: optionalInt(formData, "clAvailableDays"),
+      annualAvailableDays: optionalInt(formData, "annualAvailableDays"),
+      reason: optionalString(formData, "reason"),
+      remarks: optionalString(formData, "remarks"),
     },
   });
 
@@ -194,11 +209,24 @@ export async function decideLeaveRequest(id: string, formData: FormData) {
   requirePermission(session, "HR", "edit");
 
   const status = String(formData.get("status") ?? "") as LeaveStatus;
-  if (status !== "APPROVED" && status !== "REJECTED") return;
+  if (status !== "APPROVED" && status !== "REJECTED" && status !== "CANCELLED") return;
+
+  let approvalFields: { leaveApprovedFrom?: Date; leaveApprovedTo?: Date; balanceLeaveEntitlement?: number } = {};
+  if (status === "APPROVED") {
+    const existing = await prisma.leaveRequest.findUnique({ where: { id } });
+    if (existing) {
+      approvalFields = {
+        leaveApprovedFrom: existing.fromDate,
+        leaveApprovedTo: existing.toDate,
+        balanceLeaveEntitlement:
+          (existing.clAvailableDays ?? 0) + (existing.annualAvailableDays ?? 0) - (existing.noOfDays ?? 0),
+      };
+    }
+  }
 
   await prisma.leaveRequest.update({
     where: { id },
-    data: { status, decidedById: session.userId, decidedAt: new Date() },
+    data: { status, decidedById: session.userId, decidedAt: new Date(), ...approvalFields },
   });
 
   await recordAudit({

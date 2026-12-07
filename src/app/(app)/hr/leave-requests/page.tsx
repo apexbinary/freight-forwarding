@@ -28,13 +28,14 @@ export default async function LeaveRequestsPage({
     ...(status ? { status: status as LeaveStatus } : {}),
   };
 
-  const [requests, employees] = await Promise.all([
+  const [requests, employees, branches] = await Promise.all([
     prisma.leaveRequest.findMany({
       where,
-      include: { employee: true, decidedBy: true },
+      include: { employee: true, decidedBy: true, branch: true },
       orderBy: { appliedAt: "desc" },
     }),
     prisma.employee.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
   ]);
 
   const canEdit = hasPermission(session, "HR", "edit");
@@ -51,7 +52,7 @@ export default async function LeaveRequestsPage({
       type: "select",
       name: "status",
       label: "Status",
-      options: ["PENDING", "APPROVED", "REJECTED"].map((s) => ({ value: s, label: s })),
+      options: ["PENDING", "APPROVED", "REJECTED", "CANCELLED"].map((s) => ({ value: s, label: s })),
     },
   ];
 
@@ -64,28 +65,45 @@ export default async function LeaveRequestsPage({
       <LeaveRequestForm
         action={createLeaveRequest}
         employees={employees.map((e) => ({ value: e.id, label: e.name }))}
+        branches={branches.map((b) => ({ value: b.id, label: b.name }))}
       />
 
       <FilterPanel showDateRange={false} fields={fields} values={{ employeeId, leaveType, status }} />
 
       <SearchableTable
         columns={[
-          { key: "employee", label: "Employee" },
-          { key: "type", label: "Type" },
-          { key: "from", label: "From" },
-          { key: "to", label: "To" },
-          { key: "status", label: "Status" },
+          { key: "employee", label: "Name" },
+          { key: "branch", label: "Branch" },
+          { key: "type", label: "Type of Leave" },
+          { key: "from", label: "Leave Period From" },
+          { key: "to", label: "Leave Period To" },
+          { key: "noOfDays", label: "No of Days" },
+          { key: "returnDate", label: "Date of Return" },
+          { key: "status", label: "Leave Status" },
+          { key: "contactDetail", label: "Contact Detail" },
+          { key: "approvedFrom", label: "Leave Approved From" },
+          { key: "approvedTo", label: "Leave Approved To" },
+          { key: "clAvailable", label: "CL Available Days" },
+          { key: "balance", label: "Balance Leave Entitlement" },
           { key: "action", label: "", align: "right" },
         ]}
         rows={requests.map((r): SearchableRow => ({
           key: r.id,
-          search: [r.employee.name, r.leaveType, r.status].filter(Boolean).join(" "),
+          search: [r.employee.name, r.branch?.name, r.leaveType, r.status].filter(Boolean).join(" "),
           cells: {
             employee: r.employee.name,
+            branch: <span className="text-text-dim">{r.branch?.name ?? ""}</span>,
             type: <span className="text-text-dim">{r.leaveType}</span>,
             from: <span className="text-text-dim">{r.fromDate.toLocaleDateString()}</span>,
             to: <span className="text-text-dim">{r.toDate.toLocaleDateString()}</span>,
+            noOfDays: <span className="text-text-dim">{r.noOfDays ?? ""}</span>,
+            returnDate: <span className="text-text-dim">{r.dateOfReturnToWork?.toLocaleDateString() ?? ""}</span>,
             status: <span className="text-text-dim">{r.status}</span>,
+            contactDetail: <span className="text-text-dim">{r.contactDetail ?? ""}</span>,
+            approvedFrom: <span className="text-text-dim">{r.leaveApprovedFrom?.toLocaleDateString() ?? ""}</span>,
+            approvedTo: <span className="text-text-dim">{r.leaveApprovedTo?.toLocaleDateString() ?? ""}</span>,
+            clAvailable: <span className="text-text-dim">{r.clAvailableDays ?? ""}</span>,
+            balance: <span className="text-text-dim">{r.balanceLeaveEntitlement ?? ""}</span>,
             action:
               canEdit && r.status === "PENDING" ? (
                 <>
@@ -97,8 +115,14 @@ export default async function LeaveRequestsPage({
                   </form>
                   <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
                     <input type="hidden" name="status" value="REJECTED" />
-                    <button type="submit" className="text-danger hover:underline">
+                    <button type="submit" className="mr-3 text-danger hover:underline">
                       Reject
+                    </button>
+                  </form>
+                  <form action={decideLeaveRequest.bind(null, r.id)} className="inline">
+                    <input type="hidden" name="status" value="CANCELLED" />
+                    <button type="submit" className="text-text-dim hover:underline">
+                      Cancel
                     </button>
                   </form>
                 </>
