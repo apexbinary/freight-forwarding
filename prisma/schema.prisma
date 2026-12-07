@@ -157,6 +157,8 @@ model User {
   bookingsCreated              Booking[]          @relation("BookingCreatedBy")
   bookingsAsSalesPerson        Booking[]          @relation("BookingSalesPerson")
   bookingsAsPricingCoordinator Booking[]          @relation("BookingPricingCoordinator")
+  bookingsAsSalesCoordinator   Booking[]          @relation("BookingSalesCoordinator")
+  bookingsAsEBookingUser       Booking[]          @relation("BookingEBookingUser")
   vouchersCreated              Voucher[]          @relation("VoucherCreatedBy")
   salesCallSheetsAsSalesPerson SalesCallSheet[]   @relation("SalesCallSheetSalesPerson")
   salesCallSheetsCreated       SalesCallSheet[]   @relation("SalesCallSheetCreatedBy")
@@ -663,6 +665,7 @@ model Commodity {
   company Company @relation(fields: [companyId], references: [id])
 
   bookingContainers BookingContainer[]
+  bookings          Booking[]
 
   @@unique([companyId, description])
 }
@@ -748,6 +751,9 @@ enum EnquiryStatus {
   BUDGETARY
   CONFIRMED
   FLOATED
+  // Live-verified against fresacloud.com's Enquiry Sheet result rows
+  // (2026-12-07) — not previously recorded.
+  QUOTED
 }
 
 enum BlStatus {
@@ -914,6 +920,13 @@ model Booking {
   // (04 M7a: "Job Closed Date", distinct from jobDate/jobStatus above).
   jobClosedDate           DateTime?
 
+  // Live-verified against fresacloud.com's Enquiry Sheet result columns
+  // (2026-12-07) — "Internal Notes" there reuses internalRemarks above
+  // (same concept, different screen's label), not a new column.
+  salesCoordinatorId String?
+  commodityId        String?
+  eBookingUserId     String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -922,6 +935,9 @@ model Booking {
   createdBy          User?         @relation("BookingCreatedBy", fields: [createdById], references: [id])
   salesPerson        User?         @relation("BookingSalesPerson", fields: [salesPersonId], references: [id])
   pricingCoordinator User?         @relation("BookingPricingCoordinator", fields: [pricingCoordinatorId], references: [id])
+  salesCoordinator   User?         @relation("BookingSalesCoordinator", fields: [salesCoordinatorId], references: [id])
+  eBookingUser       User?         @relation("BookingEBookingUser", fields: [eBookingUserId], references: [id])
+  commodity          Commodity?    @relation(fields: [commodityId], references: [id])
   clientOrg          Organization  @relation("BookingClient", fields: [clientOrgId], references: [id])
   carrierOrg         Organization? @relation("BookingCarrier", fields: [carrierOrgId], references: [id])
   carrierAgentOrg    Organization? @relation("BookingCarrierAgent", fields: [carrierAgentOrgId], references: [id])
