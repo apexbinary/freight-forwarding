@@ -1,11 +1,73 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
-import { resolveDateRange } from "@/lib/filters/dateRange";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Department, Prisma } from "@/generated/prisma/client";
+
+const DEPARTMENT_OPTIONS = [
+  { value: "LCL_EXPORT", label: "LCL EXPORT" },
+  { value: "SEA_EXPORT_FCL", label: "SEA EXPORT FULL CONTAINER LOAD" },
+];
+
+// 04 O2's own 14-value status vocabulary (Booked/Received/Loaded/...),
+// distinct from the 49-value OperationalStatus enum used elsewhere —
+// this is a shipment-movement stage, stored as free text on
+// Booking.shipmentStatus, not the job-lifecycle OperationalStatus.
+const STATUS_OPTIONS = [
+  "Booked",
+  "Received",
+  "Loaded",
+  "Sailed",
+  "Departed",
+  "Arrived",
+  "Unloaded",
+  "Delivered",
+  "Cancelled",
+  "Closed",
+  "Opened",
+  "Picked Up",
+  "ROT Received",
+  "Ready to Invoice",
+].map((s) => ({ value: s, label: s }));
+
+function sum(values: ({ toString(): string } | number | null | undefined)[]) {
+  return values.reduce((s: number, v) => s + (v ? Number(v) : 0), 0);
+}
+
+function fmt(n: number) {
+  return n ? n.toLocaleString() : "—";
+}
+
+type ShipmentLike = Awaited<ReturnType<typeof loadJobs>>[number] | Awaited<ReturnType<typeof loadJobs>>[number]["childShipments"][number];
+
+async function loadJobs(where: Prisma.BookingWhereInput) {
+  return prisma.booking.findMany({
+    where,
+    include: {
+      vessel: true,
+      voyage: true,
+      clientOrg: true,
+      pol: true,
+      pod: true,
+      pof: true,
+      containers: true,
+      childShipments: {
+        include: { clientOrg: true, pol: true, pod: true, pof: true, containers: true },
+      },
+    },
+    orderBy: { etd: "desc" },
+  });
+}
+
+function shipmentTotals(s: ShipmentLike) {
+  return {
+    pcs: sum(s.containers.map((c) => c.pcs)),
+    weight: sum(s.containers.map((c) => c.grossWeight)),
+    volume: sum(s.containers.map((c) => c.volume)),
+  };
+}
 
 export default async function ContainerLoadListPage({
   searchParams,
@@ -16,101 +78,155 @@ export default async function ContainerLoadListPage({
   if (!session) return null;
 
   const sp = await searchParams;
-  const { from, to, preset } = resolveDateRange(param(sp, "datePreset"), param(sp, "from"), param(sp, "to"));
-  const branchId = param(sp, "branchId");
-  const clientOrgId = param(sp, "clientOrgId");
-  const terminal = param(sp, "terminal");
+  const from = param(sp, "from");
+  const to = param(sp, "to");
+  const department = param(sp, "department");
+  const status = param(sp, "status");
+  const polId = param(sp, "polId");
+  const podId = param(sp, "podId");
+  const vesselName = param(sp, "vesselName");
+  const voyageNo = param(sp, "voyageNo");
+  const jobNo = param(sp, "jobNo");
+  const shipmentNo = param(sp, "shipmentNo");
+  const blNo = param(sp, "blNo");
 
-  const [branches, clients] = await Promise.all([
-    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
-    prisma.organization.findMany({
-      where: { companyId: session.companyId, categories: { some: { category: "CLIENT" } } },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const locations = await prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } });
 
-  const where: Prisma.ContainerActivityWhereInput = {
-    activityType: "EXPORT_CONTAINER_LOADING",
-    activityDate: { gte: from, lte: to },
-    bookingContainer: {
-      booking: {
-        companyId: session.companyId,
-        ...(branchId ? { branchId } : {}),
-        ...(clientOrgId ? { clientOrgId } : {}),
-      },
-    },
-    ...(terminal ? { terminal: { contains: terminal, mode: "insensitive" } } : {}),
+  const where: Prisma.BookingWhereInput = {
+    companyId: session.companyId,
+    parentBookingId: null,
+    ...(from || to
+      ? {
+          etd: {
+            ...(from ? { gte: new Date(from) } : {}),
+            ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+          },
+        }
+      : {}),
+    ...(department ? { department: department as Department } : {}),
+    ...(status ? { shipmentStatus: status } : {}),
+    ...(polId ? { polId } : {}),
+    ...(podId ? { podId } : {}),
+    ...(vesselName ? { vessel: { name: { contains: vesselName, mode: "insensitive" } } } : {}),
+    ...(voyageNo ? { voyage: { voyageNo: { contains: voyageNo, mode: "insensitive" } } } : {}),
+    ...(jobNo ? { jobNo: { contains: jobNo, mode: "insensitive" } } : {}),
+    ...(shipmentNo ? { shipmentNo: { contains: shipmentNo, mode: "insensitive" } } : {}),
+    ...(blNo ? { hblNo: { contains: blNo, mode: "insensitive" } } : {}),
   };
 
-  const activities = await prisma.containerActivity.findMany({
-    where,
-    include: {
-      bookingContainer: {
-        include: {
-          containerType: true,
-          booking: { include: { clientOrg: true, branch: true, vessel: true, voyage: true } },
-        },
-      },
-    },
-    orderBy: { activityDate: "desc" },
-  });
+  const jobs = await loadJobs(where);
 
   const fields: FilterFieldDef[] = [
-    { type: "select", name: "branchId", label: "Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
-    { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },
-    { type: "text", name: "terminal", label: "Terminal" },
+    { type: "text", name: "from", label: "From Date" },
+    { type: "text", name: "to", label: "To Date" },
+    { type: "select", name: "department", label: "Department", options: DEPARTMENT_OPTIONS },
+    { type: "select", name: "status", label: "Status", options: STATUS_OPTIONS },
+    { type: "select", name: "polId", label: "POL", options: locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` })) },
+    { type: "text", name: "vesselName", label: "Vessel Name" },
+    { type: "text", name: "voyageNo", label: "Voyage No" },
+    { type: "select", name: "podId", label: "POD", options: locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` })) },
+    { type: "text", name: "jobNo", label: "Job No" },
+    { type: "text", name: "shipmentNo", label: "Shipment No" },
+    { type: "text", name: "blNo", label: "BL No" },
   ];
 
   return (
     <div>
       <h1 className="mb-1 text-lg font-semibold text-text">Container Load List</h1>
-      <p className="mb-4 text-sm text-text-dim">Containers loaded onto a vessel, most recent first.</p>
+      <p className="mb-4 text-sm text-text-dim">
+        Grouped by Job No, Vessel Name, Voyage No, ETD, and Cutoff Date — shipments listed below each job.
+      </p>
 
       <FilterPanel
+        showDateRange={false}
         fields={fields}
-        values={{ datePreset: preset, from: param(sp, "from"), to: param(sp, "to"), branchId, clientOrgId, terminal }}
+        values={{ from, to, department, status, polId, podId, vesselName, voyageNo, jobNo, shipmentNo, blNo }}
       />
 
-      <SearchableTable
-        columns={[
-          { key: "ref", label: "Job / Shipment No" },
-          { key: "client", label: "Client" },
-          { key: "branch", label: "Branch" },
-          { key: "containerNo", label: "Container No" },
-          { key: "type", label: "Type" },
-          { key: "vesselVoyage", label: "Vessel / Voyage" },
-          { key: "terminal", label: "Terminal" },
-          { key: "loadedDate", label: "Loaded Date" },
-        ]}
-        rows={activities.map((a): SearchableRow => {
-          const c = a.bookingContainer;
-          const b = c.booking;
-          const refNo = b.jobNo ?? b.shipmentNo ?? b.enquiryNo;
-          const vesselVoyage = `${b.vessel ? b.vessel.name : "—"} ${b.voyage ? `/ ${b.voyage.voyageNo}` : ""}`.trim();
-          return {
-            key: a.id,
-            search: [refNo, b.clientOrg.name, c.containerNo, c.containerType?.isoCode, vesselVoyage, a.terminal]
-              .filter(Boolean)
-              .join(" "),
-            cells: {
-              ref: (
-                <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
-                  {refNo}
-                </Link>
-              ),
-              client: b.clientOrg.name,
-              branch: <span className="text-text-dim">{b.branch.name}</span>,
-              containerNo: <span className="text-text-dim">{c.containerNo ?? "—"}</span>,
-              type: <span className="text-text-dim">{c.containerType?.isoCode ?? "—"}</span>,
-              vesselVoyage: <span className="text-text-dim">{vesselVoyage}</span>,
-              terminal: <span className="text-text-dim">{a.terminal ?? "—"}</span>,
-              loadedDate: <span className="text-text-dim">{a.activityDate.toLocaleDateString()}</span>,
-            },
-          };
-        })}
-        emptyMessage="No container loading activity in this range — try widening the date range."
-        searchPlaceholder="Refine within these results…"
-      />
+      {jobs.length === 0 ? (
+        <p className="px-3 py-6 text-center text-text-faint">No jobs match this filter — try widening the date range.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-bg-1 text-text-dim">
+              <tr>
+                <th className="px-3 py-2 font-medium">Shipment No</th>
+                <th className="px-3 py-2 font-medium">Shipment Date</th>
+                <th className="px-3 py-2 font-medium">HBL No</th>
+                <th className="px-3 py-2 font-medium">Client</th>
+                <th className="px-3 py-2 font-medium">Freight Terms</th>
+                <th className="px-3 py-2 font-medium">POL</th>
+                <th className="px-3 py-2 font-medium">POD</th>
+                <th className="px-3 py-2 font-medium">POF</th>
+                <th className="px-3 py-2 text-right font-medium">No of Pcs</th>
+                <th className="px-3 py-2 font-medium">Unit</th>
+                <th className="px-3 py-2 text-right font-medium">G.Weight</th>
+                <th className="px-3 py-2 text-right font-medium">Volume</th>
+                <th className="px-3 py-2 font-medium">Is Transhipment?</th>
+                <th className="px-3 py-2 font-medium">Transhipment ETA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((job) => {
+                const shipments: ShipmentLike[] = job.childShipments.length > 0 ? job.childShipments : [job];
+                const totals = shipments.reduce(
+                  (acc, s) => {
+                    const t = shipmentTotals(s);
+                    return { pcs: acc.pcs + t.pcs, weight: acc.weight + t.weight, volume: acc.volume + t.volume };
+                  },
+                  { pcs: 0, weight: 0, volume: 0 }
+                );
+
+                return (
+                  <Fragment key={job.id}>
+                    <tr className="border-t border-border bg-bg-1">
+                      <td colSpan={14} className="px-3 py-2 font-medium text-text">
+                        Job No: {job.jobNo ?? "—"} · Vessel: {job.vessel?.name ?? "—"} · Voyage: {job.voyage?.voyageNo ?? "—"} · ETD:{" "}
+                        {job.etd ? job.etd.toLocaleDateString() : "—"} · Cutoff: {job.portCutoffDate ? job.portCutoffDate.toLocaleDateString() : "—"}
+                      </td>
+                    </tr>
+                    {shipments.map((s) => {
+                      const t = shipmentTotals(s);
+                      return (
+                        <tr key={s.id} className="border-t border-border-soft hover:bg-bg-1">
+                          <td className="px-3 py-2">
+                            <Link href={`/bookings/${s.id}`} className="text-accent hover:underline">
+                              {s.shipmentNo ?? s.jobNo ?? "—"}
+                            </Link>
+                          </td>
+                          <td className="px-3 py-2 text-text-dim">{s.shipmentDate ? s.shipmentDate.toLocaleDateString() : "—"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.hblNo ?? "—"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.clientOrg.name}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.freightTerms ?? "—"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.pol?.name ?? "—"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.pod?.name ?? "—"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.pof?.name ?? "—"}</td>
+                          <td className="px-3 py-2 text-right text-text-dim">{fmt(t.pcs)}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.packageUnit ?? "—"}</td>
+                          <td className="px-3 py-2 text-right text-text-dim">{fmt(t.weight)}</td>
+                          <td className="px-3 py-2 text-right text-text-dim">{fmt(t.volume)}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.isTranshipment ? "Yes" : "No"}</td>
+                          <td className="px-3 py-2 text-text-dim">{s.transhipmentEta ? s.transhipmentEta.toLocaleDateString() : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t border-border-soft bg-bg-1">
+                      <td colSpan={8} className="px-3 py-2 text-right font-medium text-text">
+                        Total
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium text-text">{fmt(totals.pcs)}</td>
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-right font-medium text-text">{fmt(totals.weight)}</td>
+                      <td className="px-3 py-2 text-right font-medium text-text">{fmt(totals.volume)}</td>
+                      <td className="px-3 py-2" colSpan={2} />
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

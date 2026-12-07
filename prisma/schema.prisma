@@ -1077,6 +1077,13 @@ model Booking {
   commodityId        String?
   eBookingUserId     String?
 
+  // Added for Container Load List (04 O2) — a shipment-level flag/ETA
+  // distinct from the job's own ETD/ETA, and the package-unit label
+  // paired with the shipment's "No of Pcs" total.
+  isTranshipment   Boolean?  @default(false)
+  transhipmentEta  DateTime?
+  packageUnit      String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
