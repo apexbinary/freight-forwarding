@@ -1608,6 +1608,12 @@ model ChartOfAccount {
   type      AccountType
   status    Status      @default(ACTIVE)
 
+  // Added for Reports - MIS's Consolidated Profitability "Job Vouchers
+  // All" tab (04 M7) — a COA grouping hierarchy confirmed as its own
+  // pair of columns, distinct from `type`.
+  group    String?
+  subgroup String?
+
   company   Company   @relation(fields: [companyId], references: [id])
   glEntries GLEntry[]
   vouchersAsCoa Voucher[]

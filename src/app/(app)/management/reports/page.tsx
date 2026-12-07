@@ -28,7 +28,12 @@ export default function ReportsMisHomePage() {
             description: "Profitability by client.",
             icon: "bar-chart",
           },
-          { title: "Consolidated Profitability", description: "Job vouchers breakup, pending vouchers and provisions.", icon: "bar-chart" },
+          {
+            href: "/management/reports/consolidated-profitability",
+            title: "Consolidated Profitability",
+            description: "Job Vouchers Breakup and Job Vouchers All.",
+            icon: "bar-chart",
+          },
           {
             href: "/management/reports/departmentwise-monthwise-summary",
             title: "Departmentwise Monthwise Summary",
@@ -60,7 +65,12 @@ export default function ReportsMisHomePage() {
             description: "Profitability by POR/POF trade lane.",
             icon: "ship",
           },
-          { title: "Weekly and Monthly Reports", description: "Job/shipment details, call sheet, AR/AP, bank/cash balance.", icon: "calendar" },
+          {
+            href: "/management/reports/weekly-monthly",
+            title: "Weekly and Monthly Reports",
+            description: "Shipment details, AR/AP ageing, and bank/cash balance.",
+            icon: "calendar",
+          },
         ]}
       />
     </div>
