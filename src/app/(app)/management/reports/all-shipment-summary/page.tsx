@@ -185,16 +185,16 @@ export default async function AllShipmentSummaryPage({ searchParams }: { searchP
         consignee: <span className="text-text-dim">{consignee?.name ?? "—"}</span>,
         shipperCode: <span className="text-text-dim">{shipper?.code ?? "—"}</span>,
         shipper: <span className="text-text-dim">{shipper?.name ?? "—"}</span>,
-        weight: <span className="text-text-dim">{weight || "—"}</span>,
+        weight: <span className="text-text-dim">{weight ? weight.toFixed(2) : "—"}</span>,
         weightUnit: <span className="text-text-dim">KG</span>,
-        volume: <span className="text-text-dim">{volume || "—"}</span>,
+        volume: <span className="text-text-dim">{volume ? volume.toFixed(3) : "—"}</span>,
         volumeUnit: <span className="text-text-dim">CBM</span>,
         // TODO(04 M7a): "Chargeable Value"/"Chargeable Unit" need a
         // weight-vs-volume chargeable formula that isn't confirmed anywhere
         // in 04 — not computed, to avoid inventing the rule.
         chargeableValue: <span className="text-text-dim">—</span>,
         chargeableUnit: <span className="text-text-dim">—</span>,
-        teu: <span className="text-text-dim">{teu || "—"}</span>,
+        teu: <span className="text-text-dim">{teu ? teu.toFixed(2) : "—"}</span>,
         twentyFt: <span className="text-text-dim">{twentyFt || "—"}</span>,
         fortyFt: <span className="text-text-dim">{fortyFt || "—"}</span>,
         aSale: <span className="text-text-dim">{sale.toFixed(2)}</span>,

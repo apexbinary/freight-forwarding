@@ -10,9 +10,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar session={session} />
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <LeftNav moduleCodes={session.moduleCodes} />
-        <main className="flex-1 bg-bg-0 p-6">{children}</main>
+        <main className="min-w-0 flex-1 bg-bg-0 p-6">{children}</main>
       </div>
       <footer className="flex flex-wrap text-xs text-white">
         <div className="flex-1 bg-sky-700 px-4 py-2">User : {session.username}</div>
