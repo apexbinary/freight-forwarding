@@ -1,6 +1,6 @@
 import { ModuleCards } from "@/components/ModuleCards";
 
-// 04-reference-field-inventory.md M7 "Reports - MIS" (11 tiles). 6 of 11
+// 04-reference-field-inventory.md M7 "Reports - MIS" (11 tiles). 8 of 11
 // built so far (07's Phase 2 build order); the rest are listed as
 // not-yet-built, same convention as other module-home pages (e.g.
 // customer-service/page.tsx).
@@ -29,7 +29,12 @@ export default function ReportsMisHomePage() {
             icon: "bar-chart",
           },
           { title: "Consolidated Profitability", description: "Job vouchers breakup, pending vouchers and provisions.", icon: "bar-chart" },
-          { title: "Departmentwise Monthwise Summary", description: "Shipments, revenue, GP and GP% pivot by month.", icon: "bar-chart" },
+          {
+            href: "/management/reports/departmentwise-monthwise-summary",
+            title: "Departmentwise Monthwise Summary",
+            description: "Shipments, revenue, GP and GP% pivot by month.",
+            icon: "bar-chart",
+          },
           { title: "KPI Report", description: "KPI records by flight/MAWB/HAWB/job/shipment.", icon: "clipboard" },
           {
             href: "/management/reports/salesman-profitability",
@@ -37,7 +42,12 @@ export default function ReportsMisHomePage() {
             description: "Profitability by salesperson.",
             icon: "trending-up",
           },
-          { title: "Salesperson Performance with Departmentwise", description: "Pieces, containers, volume and GP by salesperson/department.", icon: "trending-up" },
+          {
+            href: "/management/reports/salesperson-departmentwise-performance",
+            title: "Salesperson Performance with Departmentwise",
+            description: "Pieces, containers, volume and GP by salesperson/department.",
+            icon: "trending-up",
+          },
           {
             href: "/management/reports/top-n",
             title: "Top-N Report",
