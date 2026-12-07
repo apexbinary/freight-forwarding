@@ -12,6 +12,12 @@ export default function QuotationsHomePage() {
             description: "View and change quotation status",
             icon: "file-signature",
           },
+          {
+            href: "/quotations/chargewise-report",
+            title: "All Quotations Chargewise",
+            description: "Quotations with charge lines broken out by charge type.",
+            icon: "bar-chart",
+          },
         ]}
       />
     </div>
