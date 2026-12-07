@@ -139,6 +139,20 @@ model User {
   passwordHash    String
   displayName     String
   status          Status   @default(ACTIVE)
+
+  // Added for Management's User Access list (04 M3, confirmed 11
+  // columns). No sample row values were recorded for these, only column
+  // headers, so exact semantics are a best-fit guess, not confirmed:
+  // `type` (dropdown, option list unconfirmed), `voucherRights` (shown
+  // alongside Email/Login, likely a rights-level label),
+  // `canChangeBaseCompany` (boolean, named directly after the column),
+  // `lastActivityAt` (most likely a last-login/last-seen timestamp).
+  type                 String?
+  voucherRights        String?
+  canChangeBaseCompany Boolean?  @default(false)
+  lastActivityAt       DateTime?
+  remarks              String?
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

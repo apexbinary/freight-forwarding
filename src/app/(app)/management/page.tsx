@@ -27,6 +27,18 @@ export default function ManagementHomePage() {
             description: "All Shipment Summary, profitability, KPI, and salesperson reports.",
             icon: "clipboard",
           },
+          {
+            href: "/management/user-access",
+            title: "User Access",
+            description: "Users with their status, type, and rights.",
+            icon: "users",
+          },
+          {
+            href: "/management/user-performance",
+            title: "User wise performance",
+            description: "Per-user Enquiry/Quote/Shipment/Job/Voucher/Call Sheet activity counts.",
+            icon: "bar-chart",
+          },
         ]}
       />
     </div>
