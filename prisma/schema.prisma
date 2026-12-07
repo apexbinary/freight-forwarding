@@ -1143,6 +1143,12 @@ model BookingContainer {
   commodityId     String?
   isActual        Boolean  @default(false)
 
+  // Added for Container Load Plan Summary (04 O3) — the report's own
+  // "Expected"/"Received"/"Planned" column definitions key off whether
+  // these dates have been entered, not off any existing status field.
+  packDate   DateTime?
+  unpackDate DateTime?
+
   booking       Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   containerType ContainerType?      @relation(fields: [containerTypeId], references: [id])
   commodity     Commodity?          @relation(fields: [commodityId], references: [id])
