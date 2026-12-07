@@ -42,6 +42,12 @@ export default function SalesHomePage() {
             description: "View all shipments by salesperson, client, and department.",
             icon: "ship",
           },
+          {
+            href: "/sales/dashboard",
+            title: "Sales Dashboard",
+            description: "A/R Receivables Ageing Report and GP Statistics.",
+            icon: "bar-chart",
+          },
         ]}
       />
     </div>
