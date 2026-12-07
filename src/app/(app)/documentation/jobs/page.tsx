@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
+import { OPERATIONAL_STATUS_OPTIONS } from "@/lib/operations/operationalStatus";
 import type { Department, OperationalStatus, Prisma } from "@/generated/prisma/client";
 
 // 04-reference-field-inventory.md M8 "All Jobs-MIS" (page ALL_JOBS) — the
@@ -25,59 +26,6 @@ const DATE_FIELD_OPTIONS = [
   { value: "CREATED_DATE", label: "Created Date" },
   { value: "BL_DATE", label: "B/L Date" },
   { value: "SHIPMENT_DATE", label: "Shipment Date" },
-];
-
-// Full confirmed list (04 M8). Values map 1:1 to the OperationalStatus enum.
-const OPERATIONAL_STATUS_OPTIONS: OperationalStatus[] = [
-  "OPENED",
-  "VALIDATED",
-  "ACTIVITY_COMPLETED",
-  "CLOSED",
-  "RE_OPENED",
-  "EXIT",
-  "MOFAIC",
-  "CUSTOMS",
-  "ON_RAIL",
-  "DISCHARGED",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-  "PICK_UP",
-  "VAT_INSPECTION",
-  "REFUND_OF_DEPOSIT",
-  "NON_REMITTANCE_CLAIM",
-  "ON_HAND",
-  "BOOKING_CREATED",
-  "BOOKING_CONFIRMED",
-  "SHIPMENT_GATE_OUT",
-  "CARGO_LOADED",
-  "CUSTOMS_UNDER_PROCESS",
-  "CUSTOMS_COMPLETED",
-  "SHIPMENT_GATE_IN",
-  "SHIPMENT_LOAD_LISTED",
-  "SHIPMENT_ONBOARD",
-  "VSL_FLGHT_DEPARTED",
-  "VSL_FLGHT_ARRIVED",
-  "INITIATED",
-  "DO_REQUESTED",
-  "DO_RECEIVED",
-  "DECLARATION_UNDER_PROCESS",
-  "UNDER_INSPECTION",
-  "CUSTOM_CLEARED",
-  "DELIVERY_SCHEDULED",
-  "MOFAIC_PENDING",
-  "JOB_COMPLETED",
-  "ESCALATED_TO_ACCOUNTS",
-  "DOCS_PENDING",
-  "SHIPMENT_PICKED_UP",
-  "SHIPMENT_IN_TRANSIT",
-  "ON_DUTY_PAYMENT",
-  "BAYAN_BOOKED",
-  "NOT_DISCHARGED",
-  "ON_INSPECTION",
-  "ON_SEALBACK",
-  "WAITING_FOR_DISCHARGE",
-  "VESSEL_SAILED",
-  "ON_DEMURRAGE",
 ];
 
 export default async function AllJobsPage({

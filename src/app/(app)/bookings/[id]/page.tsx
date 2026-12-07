@@ -18,6 +18,7 @@ import {
   generateEdi,
 } from "../actions";
 import { updateOperationalStatus } from "../../operations/actions";
+import { OPERATIONAL_STATUS_OPTIONS } from "@/lib/operations/operationalStatus";
 
 export default async function BookingDetailPage({
   params,
@@ -257,22 +258,7 @@ export default async function BookingDetailPage({
             <option value="" disabled>
               Select…
             </option>
-            {[
-              "OPENED",
-              "VALIDATED",
-              "ACTIVITY_COMPLETED",
-              "CLOSED",
-              "RE_OPENED",
-              "EXIT",
-              "CUSTOMS",
-              "ON_RAIL",
-              "DISCHARGED",
-              "OUT_FOR_DELIVERY",
-              "DELIVERED",
-              "PICK_UP",
-              "VAT_INSPECTION",
-              "MOFAIC",
-            ].map((s) => (
+            {OPERATIONAL_STATUS_OPTIONS.map((s) => (
               <option key={s} value={s}>
                 {s.replaceAll("_", " ")}
               </option>

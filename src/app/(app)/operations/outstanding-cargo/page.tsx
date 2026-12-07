@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
+import { OPERATIONAL_STATUS_OPTIONS } from "@/lib/operations/operationalStatus";
 import type { Department, OperationalStatus, Prisma } from "@/generated/prisma/client";
 
 export default async function OutstandingCargoSummaryPage({
@@ -69,22 +70,7 @@ export default async function OutstandingCargoSummaryPage({
       type: "select",
       name: "operationalStatus",
       label: "Operational Status",
-      options: [
-        "OPENED",
-        "VALIDATED",
-        "ACTIVITY_COMPLETED",
-        "CLOSED",
-        "RE_OPENED",
-        "EXIT",
-        "CUSTOMS",
-        "ON_RAIL",
-        "DISCHARGED",
-        "OUT_FOR_DELIVERY",
-        "DELIVERED",
-        "PICK_UP",
-        "VAT_INSPECTION",
-        "MOFAIC",
-      ].map((s) => ({ value: s, label: s.replaceAll("_", " ") })),
+      options: OPERATIONAL_STATUS_OPTIONS.map((s) => ({ value: s, label: s.replaceAll("_", " ") })),
     },
   ];
 
