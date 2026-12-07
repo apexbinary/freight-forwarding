@@ -73,6 +73,7 @@ model Branch {
   sessions         Session[]
   bookings         Booking[]
   vouchers         Voucher[]
+  employees        Employee[]
 
   @@unique([companyId, code])
 }
@@ -1246,6 +1247,15 @@ model GLEntry {
 // a deliberate scope/risk tradeoff, not an oversight.
 // ---------------------------------------------------------------------------
 
+// Field set confirmed against 04-reference-field-inventory.md H1 "Employee
+// Master" (page 1622, 10 tabs). The Profile/Personal Details/Leave Details/
+// Employee Details tabs have fully confirmed fields, added below. The other
+// 6 tabs (Education, Address, Documents, Work Experience, Account Details,
+// Bank, Salary) were empty grids in the reference app with no column list
+// given — not modeled here; see EmployeeForm.tsx for the placeholder tabs.
+// "Role's" (per-employee module access) also isn't wired in — it would
+// require bridging Employee to User/UserModuleAccess, a bigger change not
+// attempted in this pass.
 model Employee {
   id            String    @id @default(cuid())
   companyId     String
@@ -1259,7 +1269,49 @@ model Employee {
   monthlySalary Decimal?  @db.Decimal(12, 2)
   status        Status    @default(ACTIVE)
 
+  // Profile header
+  branchId         String?
+  displayName      String?
+  // TODO(04 H1): Employee Type / Employment Status option lists aren't
+  // enumerated beyond "dropdown, required" for Employee Type.
+  employeeType     String?
+  employmentStatus String?
+  departmentHeadId String?
+
+  // Personal Details tab
+  firstName       String?
+  middleName      String?
+  lastName        String?
+  dateOfBirth     DateTime?
+  phoneNo         String?
+  personalWebsite String?
+  // TODO(04 H1): Gender/Marital Status option lists aren't enumerated
+  // beyond Gender's default (Male).
+  gender          String?
+  maritalStatus   String?
+  nationality     String?
+
+  // Leave Details tab (number of days)
+  annualLeaveDays    Int?
+  casualLeaveDays    Int?
+  emergencyLeaveDays Int?
+  sickLeaveDays      Int?
+  otherLeaveDays     Int?
+
+  // Employee Details tab
+  officeMobileNo  String?
+  officePhoneNo   String?
+  officeEmailId   String?
+  grade           String?
+  molId           String?
+  bankRoutingCode String?
+  ibanNo          String?
+  remarks         String?
+
   company        Company         @relation(fields: [companyId], references: [id])
+  branch         Branch?         @relation(fields: [branchId], references: [id])
+  departmentHead Employee?       @relation("EmployeeDepartmentHead", fields: [departmentHeadId], references: [id])
+  subordinates   Employee[]      @relation("EmployeeDepartmentHead")
   leaveRequests  LeaveRequest[]
   salaryPayments SalaryPayment[]
 

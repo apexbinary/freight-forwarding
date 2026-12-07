@@ -488,32 +488,9 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
     ],
     delegate: prisma.clauseMaster,
   },
-  employees: {
-    key: "employees",
-    label: "Employee",
-    pluralLabel: "Employees",
-    companyScoped: true,
-    moduleCode: "HR",
-    columns: [
-      { key: "employeeCode", label: "Code" },
-      { key: "name", label: "Name" },
-      { key: "designation", label: "Designation" },
-      { key: "department", label: "Department" },
-      { key: "status", label: "Status" },
-    ],
-    buildFields: async () => [
-      { name: "employeeCode", label: "Employee Code", type: "text", required: true },
-      { name: "name", label: "Name", type: "text", required: true },
-      { name: "designation", label: "Designation", type: "text" },
-      { name: "department", label: "Department", type: "text" },
-      { name: "email", label: "Email", type: "text" },
-      { name: "phone", label: "Phone", type: "text" },
-      { name: "joiningDate", label: "Joining Date", type: "date" },
-      { name: "monthlySalary", label: "Monthly Salary", type: "decimal" },
-      { name: "status", label: "Status", type: "select", options: STATUS_OPTIONS },
-    ],
-    delegate: prisma.employee,
-  },
+  // Employee moved to a bespoke tabbed page (src/app/(app)/hr/employees) —
+  // it's a full-tabbed master like Organization, not a fit for the generic
+  // single-column modal. See EmployeeForm.tsx.
 };
 
 export function getMasterDef(key: string): MasterDef | undefined {

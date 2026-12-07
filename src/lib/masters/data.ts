@@ -132,20 +132,6 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         eta: fmtDate(r.eta),
       }));
     }
-    case "employees": {
-      const rows = await prisma.employee.findMany({
-        where: { companyId, ...(status ? { status } : {}) },
-        orderBy: { employeeCode: "asc" },
-      });
-      return rows.map((r) => ({
-        id: r.id,
-        employeeCode: r.employeeCode,
-        name: r.name,
-        designation: r.designation ?? null,
-        department: r.department ?? null,
-        status: r.status,
-      }));
-    }
     case "zones": {
       const rows = await prisma.zone.findMany({ orderBy: { code: "asc" } });
       return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
@@ -274,16 +260,6 @@ export async function listMasterRawRecords(
       for (const r of rows) out[r.id] = { ...r, etd: fmtDate(r.etd), eta: fmtDate(r.eta) };
       break;
     }
-    case "employees": {
-      const rows = await prisma.employee.findMany({ where: { companyId } });
-      for (const r of rows)
-        out[r.id] = {
-          ...r,
-          joiningDate: fmtDate(r.joiningDate),
-          monthlySalary: r.monthlySalary?.toString() ?? null,
-        };
-      break;
-    }
     case "zones": {
       const rows = await prisma.zone.findMany();
       for (const r of rows) out[r.id] = { ...r };
@@ -367,11 +343,6 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       const r = await prisma.voyage.findUnique({ where: { id } });
       if (!r) return null;
       return { ...r, etd: fmtDate(r.etd), eta: fmtDate(r.eta) };
-    }
-    case "employees": {
-      const r = await prisma.employee.findUnique({ where: { id } });
-      if (!r) return null;
-      return { ...r, joiningDate: fmtDate(r.joiningDate), monthlySalary: r.monthlySalary?.toString() ?? null };
     }
     case "zones":
       return prisma.zone.findUnique({ where: { id } });

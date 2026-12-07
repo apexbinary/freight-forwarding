@@ -1,11 +1,152 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { requirePermission, PermissionDeniedError } from "@/lib/permissions";
-import type { LeaveStatus, LeaveType } from "@/generated/prisma/client";
+import type { LeaveStatus, LeaveType, Status } from "@/generated/prisma/client";
+
+function optionalString(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : v;
+}
+
+function optionalInt(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : Number.parseInt(v, 10);
+}
+
+function optionalDate(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : new Date(v);
+}
+
+function employeeData(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? "").trim(),
+    branchId: optionalString(formData, "branchId"),
+    status: (String(formData.get("status") ?? "ACTIVE") as Status),
+    displayName: optionalString(formData, "displayName"),
+    employeeType: optionalString(formData, "employeeType"),
+    employmentStatus: optionalString(formData, "employmentStatus"),
+    designation: optionalString(formData, "designation"),
+    department: optionalString(formData, "department"),
+    departmentHeadId: optionalString(formData, "departmentHeadId"),
+
+    firstName: optionalString(formData, "firstName"),
+    middleName: optionalString(formData, "middleName"),
+    lastName: optionalString(formData, "lastName"),
+    dateOfBirth: optionalDate(formData, "dateOfBirth"),
+    email: optionalString(formData, "email"),
+    phone: optionalString(formData, "phone"),
+    phoneNo: optionalString(formData, "phoneNo"),
+    personalWebsite: optionalString(formData, "personalWebsite"),
+    gender: optionalString(formData, "gender"),
+    maritalStatus: optionalString(formData, "maritalStatus"),
+    nationality: optionalString(formData, "nationality"),
+
+    annualLeaveDays: optionalInt(formData, "annualLeaveDays"),
+    casualLeaveDays: optionalInt(formData, "casualLeaveDays"),
+    emergencyLeaveDays: optionalInt(formData, "emergencyLeaveDays"),
+    sickLeaveDays: optionalInt(formData, "sickLeaveDays"),
+    otherLeaveDays: optionalInt(formData, "otherLeaveDays"),
+
+    officeMobileNo: optionalString(formData, "officeMobileNo"),
+    officePhoneNo: optionalString(formData, "officePhoneNo"),
+    officeEmailId: optionalString(formData, "officeEmailId"),
+    joiningDate: optionalDate(formData, "joiningDate"),
+    grade: optionalString(formData, "grade"),
+    molId: optionalString(formData, "molId"),
+    bankRoutingCode: optionalString(formData, "bankRoutingCode"),
+    ibanNo: optionalString(formData, "ibanNo"),
+    remarks: optionalString(formData, "remarks"),
+  };
+}
+
+export async function createEmployee(_prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "create");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const employeeCode = String(formData.get("employeeCode") ?? "").trim();
+  const data = employeeData(formData);
+  if (!employeeCode) return { error: "Code is required." };
+  if (!data.name) return { error: "Name is required." };
+  if (!data.displayName) return { error: "Display Name is required." };
+  if (!data.employeeType) return { error: "Employee Type is required." };
+
+  let employee;
+  try {
+    employee = await prisma.employee.create({ data: { companyId: session.companyId, employeeCode, ...data } });
+  } catch {
+    return { error: "Could not create employee. Code may already be in use." };
+  }
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "Employee",
+    entityId: employee.id,
+    action: "CREATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath("/hr/employees");
+  redirect("/hr/employees");
+}
+
+export async function updateEmployee(id: string, _prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "edit");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const data = employeeData(formData);
+  if (!data.name) return { error: "Name is required." };
+  if (!data.displayName) return { error: "Display Name is required." };
+  if (!data.employeeType) return { error: "Employee Type is required." };
+
+  await prisma.employee.update({ where: { id }, data });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "Employee",
+    entityId: id,
+    action: "UPDATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath("/hr/employees");
+  redirect("/hr/employees");
+}
+
+export async function deleteEmployee(id: string) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "delete");
+
+  await prisma.employee.delete({ where: { id } });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "Employee",
+    entityId: id,
+    action: "DELETE",
+    changedById: session.userId,
+  });
+
+  revalidatePath("/hr/employees");
+}
 
 export async function createLeaveRequest(_prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
