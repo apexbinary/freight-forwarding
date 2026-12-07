@@ -1090,6 +1090,12 @@ model Booking {
   // Number" side by side) — not the same field under two labels.
   boeNo String?
 
+  // Added for Operation Dashboard (04 O10, "Open Job Status" grid) — a
+  // per-job KPI concept with no existing home; distinct from the job
+  // lifecycle's operationalStatus/jobStatus fields.
+  latestKpiStatus     String?
+  latestKpiUpdateDate DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

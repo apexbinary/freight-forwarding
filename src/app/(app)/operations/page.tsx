@@ -21,7 +21,13 @@ export default function OperationsHomePage() {
           {
             href: "/operations/dashboard",
             title: "Operation Dashboard",
-            description: "Job counts by operational status.",
+            description: "Open Job Status: KPI status per job.",
+            icon: "bar-chart",
+          },
+          {
+            href: "/operations/dashboard-job-status-wise",
+            title: "Operations Dashboard Based on Job Status Wise",
+            description: "Job counts by Job Status, as cards.",
             icon: "bar-chart",
           },
           {
