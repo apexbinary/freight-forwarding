@@ -5,6 +5,7 @@ import { SearchableTable, type SearchableRow } from "@/components/common/Searcha
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import type { OrgCategory, Prisma, Status } from "@/generated/prisma/client";
+import { ORG_CATEGORIES } from "@/lib/masters/orgCategories";
 
 export default async function OrganizationsListPage({
   searchParams,
@@ -35,7 +36,7 @@ export default async function OrganizationsListPage({
       type: "select",
       name: "category",
       label: "Category",
-      options: ["CLIENT", "VENDOR", "AGENT", "CARRIER", "BANK", "OTHER"].map((c) => ({ value: c, label: c })),
+      options: ORG_CATEGORIES.map((c) => ({ value: c, label: c.replaceAll("_", " ") })),
     },
     {
       type: "select",
@@ -67,7 +68,7 @@ export default async function OrganizationsListPage({
           { key: "status", label: "Status" },
         ]}
         rows={organizations.map((org): SearchableRow => {
-          const categories = org.categories.map((c) => c.category).join(", ") || "—";
+          const categories = org.categories.map((c) => c.category.replaceAll("_", " ")).join(", ") || "—";
           return {
             key: org.id,
             search: [org.code, org.name, categories, org.status].filter(Boolean).join(" "),

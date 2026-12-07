@@ -6,9 +6,40 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { requirePermission, PermissionDeniedError } from "@/lib/permissions";
-import type { OrgCategory } from "@/generated/prisma/client";
+import { ORG_CATEGORIES } from "@/lib/masters/orgCategories";
 
-const CATEGORY_VALUES: OrgCategory[] = ["CLIENT", "VENDOR", "AGENT", "CARRIER", "BANK", "OTHER"];
+function optionalString(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : v;
+}
+
+function optionalDate(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : new Date(v);
+}
+
+function organizationExtraFields(formData: FormData) {
+  return {
+    branchId: optionalString(formData, "branchId"),
+    organizationGroupId: optionalString(formData, "organizationGroupId"),
+    portId: optionalString(formData, "portId"),
+    logoUrl: optionalString(formData, "logoUrl"),
+    vendorCode: optionalString(formData, "vendorCode"),
+    nameLocal: optionalString(formData, "nameLocal"),
+    airlineNumber: optionalString(formData, "airlineNumber"),
+    trackingLink: optionalString(formData, "trackingLink"),
+    blacklistedDate: optionalDate(formData, "blacklistedDate"),
+    blacklistedReason: optionalString(formData, "blacklistedReason"),
+    isSpecialZone: formData.get("isSpecialZone") === "on",
+    isTaxExempted: formData.get("isTaxExempted") === "on",
+    taxRecipientType: optionalString(formData, "taxRecipientType"),
+    taxpayerType: optionalString(formData, "taxpayerType"),
+    isKycRequired: formData.get("isKycRequired") === "on",
+    kycCompletedDate: optionalDate(formData, "kycCompletedDate"),
+    kycValidUpto: optionalDate(formData, "kycValidUpto"),
+    remarks: optionalString(formData, "remarks"),
+  };
+}
 
 export async function createOrganization(_prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
@@ -24,7 +55,7 @@ export async function createOrganization(_prev: { error?: string } | undefined, 
   const name = String(formData.get("name") ?? "").trim();
   if (!code || !name) return { error: "Code and Name are required." };
 
-  const categories = CATEGORY_VALUES.filter((c) => formData.get(`category_${c}`) === "on");
+  const categories = ORG_CATEGORIES.filter((c) => formData.get(`category_${c}`) === "on");
 
   try {
     const org = await prisma.organization.create({
@@ -37,6 +68,7 @@ export async function createOrganization(_prev: { error?: string } | undefined, 
         phone: String(formData.get("phone") ?? "") || null,
         email: String(formData.get("email") ?? "") || null,
         gstin: String(formData.get("gstin") ?? "") || null,
+        ...organizationExtraFields(formData),
         categories: { create: categories.map((category) => ({ category })) },
       },
     });
@@ -69,7 +101,7 @@ export async function updateOrganization(id: string, _prev: { error?: string } |
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "Name is required." };
 
-  const categories = CATEGORY_VALUES.filter((c) => formData.get(`category_${c}`) === "on");
+  const categories = ORG_CATEGORIES.filter((c) => formData.get(`category_${c}`) === "on");
 
   await prisma.organization.update({
     where: { id },
@@ -81,6 +113,7 @@ export async function updateOrganization(id: string, _prev: { error?: string } |
       email: String(formData.get("email") ?? "") || null,
       gstin: String(formData.get("gstin") ?? "") || null,
       status: (String(formData.get("status") ?? "ACTIVE") as "ACTIVE" | "INVALID" | "BLOCK"),
+      ...organizationExtraFields(formData),
       categories: {
         deleteMany: {},
         create: categories.map((category) => ({ category })),

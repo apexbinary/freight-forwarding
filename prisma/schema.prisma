@@ -74,6 +74,7 @@ model Branch {
   bookings         Booking[]
   vouchers         Voucher[]
   employees        Employee[]
+  organizations    Organization[]
 
   @@unique([companyId, code])
 }
@@ -377,13 +378,14 @@ model Location {
   voyagesAsPol Voyage[] @relation("VoyagePol")
   voyagesAsPod Voyage[] @relation("VoyagePod")
 
-  bookingsAsPor             Booking[]     @relation("BookingPor")
-  bookingsAsPol             Booking[]     @relation("BookingPol")
-  bookingsAsPod             Booking[]     @relation("BookingPod")
-  bookingsAsPof             Booking[]     @relation("BookingPof")
-  bookingsAsPlaceOfDelivery Booking[]     @relation("BookingPlaceOfDelivery")
-  salesBudgetsAsPor         SalesBudget[] @relation("SalesBudgetPor")
-  salesBudgetsAsPof         SalesBudget[] @relation("SalesBudgetPof")
+  bookingsAsPor             Booking[]      @relation("BookingPor")
+  bookingsAsPol             Booking[]      @relation("BookingPol")
+  bookingsAsPod             Booking[]      @relation("BookingPod")
+  bookingsAsPof             Booking[]      @relation("BookingPof")
+  bookingsAsPlaceOfDelivery Booking[]      @relation("BookingPlaceOfDelivery")
+  salesBudgetsAsPor         SalesBudget[]  @relation("SalesBudgetPor")
+  salesBudgetsAsPof         SalesBudget[]  @relation("SalesBudgetPof")
+  organizationsAsPort       Organization[] @relation("OrganizationPort")
 
   @@unique([type, code])
   @@index([countryId])
@@ -460,11 +462,11 @@ model PackType {
 // ---------------------------------------------------------------------------
 
 model Organization {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   companyId   String
   code        String
   name        String
-  status      Status   @default(ACTIVE)
+  status      Status  @default(ACTIVE)
   primaryType String? // mirrors Fresa's "primary type" column
   website     String?
   phone       String?
@@ -482,12 +484,39 @@ model Organization {
   countryId   String?
   cityId      String?
   portId      String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
 
-  company Company  @relation(fields: [companyId], references: [id])
-  country Country? @relation(fields: [countryId], references: [id])
-  city    City?    @relation(fields: [cityId], references: [id])
+  // Live-verified against fresacloud.com's Organization Edit form
+  // (2026-12-07) — not in the earlier 04-reference-field-inventory.md pass.
+  branchId            String?
+  organizationGroupId String?
+  logoUrl             String?
+  vendorCode          String?
+  nameLocal           String? // "Organization Name in Local Language"
+  airlineNumber       String?
+  trackingLink        String?
+  blacklistedDate     DateTime?
+  blacklistedReason   String?
+  isSpecialZone       Boolean   @default(false)
+  isTaxExempted       Boolean   @default(false)
+  // Confirmed dropdown options (live): Taxpayer, Normal consumer,
+  // Government, Foreign.
+  taxRecipientType    String?
+  // Confirmed dropdown options (live): Person, Business.
+  taxpayerType        String?
+  isKycRequired       Boolean   @default(false)
+  kycCompletedDate    DateTime?
+  kycValidUpto        DateTime?
+  remarks             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company           Company            @relation(fields: [companyId], references: [id])
+  country           Country?           @relation(fields: [countryId], references: [id])
+  city              City?              @relation(fields: [cityId], references: [id])
+  port              Location?          @relation("OrganizationPort", fields: [portId], references: [id])
+  branch            Branch?            @relation(fields: [branchId], references: [id])
+  organizationGroup OrganizationGroup? @relation(fields: [organizationGroupId], references: [id])
 
   categories OrganizationCategory[]
   addresses  OrganizationAddress[]
@@ -506,13 +535,40 @@ model Organization {
   @@unique([companyId, code])
 }
 
+// Live-verified against fresacloud.com's Organization Edit > Category List
+// two-list selector (cross-confirmed by 04-reference-field-inventory.md's
+// Sales > Salespersonwise Voucher Report "Category" filter, same 28
+// values). Replaces the earlier placeholder 6-value set — nothing in the
+// seed data used the removed VENDOR/OTHER values.
 enum OrgCategory {
-  CLIENT
-  VENDOR
   AGENT
-  CARRIER
+  AIRLINE
   BANK
-  OTHER
+  BROKER
+  BUYER
+  CARRIER
+  CARRIER_AGENT
+  CFS
+  CLEARING_AGENT
+  CLIENT
+  CO_LOADER
+  CONSIGNEE
+  CONSOLIDATOR
+  DELIVER_TO
+  DELIVERY_AGENT
+  EMPLOYEE
+  FORWARDER
+  INTERBRANCH
+  NOTIFY1
+  NOTIFY2
+  ORIGIN_AGENT
+  OTHERS
+  PRINCIPAL
+  SHIPPER
+  SUPPLIER
+  TRANSPORTER
+  WAREHOUSE
+  WMS_CUSTOMER
 }
 
 model OrganizationCategory {
@@ -1014,7 +1070,8 @@ model OrganizationGroup {
   type      String?
   status    Status  @default(ACTIVE)
 
-  company Company @relation(fields: [companyId], references: [id])
+  company       Company        @relation(fields: [companyId], references: [id])
+  organizations Organization[]
 
   @@unique([companyId, code])
 }
