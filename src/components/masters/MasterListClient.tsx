@@ -165,57 +165,61 @@ export function MasterListClient({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-lg border border-border bg-bg-1 p-6">
-            <h2 className="mb-4 text-base font-semibold text-text">
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-lg border border-border bg-bg-1">
+            <h2 className="px-6 pt-6 text-base font-semibold text-text">
               {editingId ? `Edit ${label}` : `Create ${label}`}
             </h2>
             <form
               action={handleSubmit}
-              className="flex flex-col gap-3"
+              className="flex min-h-0 flex-1 flex-col"
             >
-              {fields.map((field) => (
-                <div key={field.name} className="flex flex-col gap-1">
-                  <label className="text-xs text-text-dim">
-                    {field.label}
-                    {field.required && " *"}
-                  </label>
-                  {field.type === "select" ? (
-                    <select
-                      name={field.name}
-                      required={field.required}
-                      defaultValue={(currentValues[field.name] as string) ?? ""}
-                    >
-                      <option value="" disabled>
-                        Select…
-                      </option>
-                      {field.options?.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === "checkbox" ? (
-                    <input
-                      type="checkbox"
-                      name={field.name}
-                      defaultChecked={Boolean(currentValues[field.name])}
-                      className="h-4 w-4"
-                    />
-                  ) : (
-                    <input
-                      type={field.type === "date" ? "date" : field.type === "number" || field.type === "decimal" ? "number" : "text"}
-                      step={field.type === "decimal" ? "0.01" : undefined}
-                      name={field.name}
-                      required={field.required}
-                      defaultValue={(currentValues[field.name] as string) ?? ""}
-                    />
-                  )}
+              <div className="flex-1 overflow-y-auto px-6 py-4">
+                <div className="flex flex-col gap-3">
+                  {fields.map((field) => (
+                    <div key={field.name} className="flex flex-col gap-1">
+                      <label className="text-xs text-text-dim">
+                        {field.label}
+                        {field.required && " *"}
+                      </label>
+                      {field.type === "select" ? (
+                        <select
+                          name={field.name}
+                          required={field.required}
+                          defaultValue={(currentValues[field.name] as string) ?? ""}
+                        >
+                          <option value="" disabled>
+                            Select…
+                          </option>
+                          {field.options?.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : field.type === "checkbox" ? (
+                        <input
+                          type="checkbox"
+                          name={field.name}
+                          defaultChecked={Boolean(currentValues[field.name])}
+                          className="h-4 w-4"
+                        />
+                      ) : (
+                        <input
+                          type={field.type === "date" ? "date" : field.type === "number" || field.type === "decimal" ? "number" : "text"}
+                          step={field.type === "decimal" ? "0.01" : undefined}
+                          name={field.name}
+                          required={field.required}
+                          defaultValue={(currentValues[field.name] as string) ?? ""}
+                        />
+                      )}
+                    </div>
+                  ))}
+
+                  {error && <p className="text-sm text-danger">{error}</p>}
                 </div>
-              ))}
+              </div>
 
-              {error && <p className="text-sm text-danger">{error}</p>}
-
-              <div className="mt-3 flex justify-end gap-2">
+              <div className="flex justify-end gap-2 border-t border-border-soft px-6 py-4">
                 <button
                   type="button"
                   onClick={closeModal}
