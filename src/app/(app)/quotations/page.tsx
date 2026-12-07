@@ -18,6 +18,12 @@ export default function QuotationsHomePage() {
             description: "Quotations with charge lines broken out by charge type.",
             icon: "bar-chart",
           },
+          {
+            href: "/masters/online-tariffs",
+            title: "Online Tariff Master",
+            description: "Standing rate tariffs by branch, department, organization, and origin/destination.",
+            icon: "file-signature",
+          },
         ]}
       />
     </div>

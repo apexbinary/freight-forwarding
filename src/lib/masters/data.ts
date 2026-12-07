@@ -215,6 +215,33 @@ export async function listMasterRows(key: string, companyId: string, status?: St
       });
       return rows.map((r) => ({ id: r.id, code: r.code ?? null, type: r.type, name: r.name, status: r.status }));
     }
+    case "online-tariffs": {
+      const rows = await prisma.onlineTariff.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        include: { branch: true, org: true, origin: true, destination: true },
+        orderBy: { createdAt: "desc" },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        branchName: r.branch?.name ?? null,
+        department: r.department ?? null,
+        orgName: r.org?.name ?? null,
+        lineNo: r.lineNo ?? null,
+        status: r.status,
+        description: r.description ?? null,
+        ofd: r.ofd ?? null,
+        incoTerm: r.incoTerm ?? null,
+        unit: r.unit ?? null,
+        qtyFrom: r.qtyFrom?.toString() ?? null,
+        qtyTo: r.qtyTo?.toString() ?? null,
+        originName: r.origin?.name ?? null,
+        destinationName: r.destination?.name ?? null,
+        sale: r.sale?.toString() ?? null,
+        saleMin: r.saleMin?.toString() ?? null,
+        saleMax: r.saleMax?.toString() ?? null,
+        remarks: r.remarks ?? null,
+      }));
+    }
     default:
       return [];
   }
@@ -359,6 +386,19 @@ export async function listMasterRawRecords(
       for (const r of rows) out[r.id] = { ...r };
       break;
     }
+    case "online-tariffs": {
+      const rows = await prisma.onlineTariff.findMany({ where: { companyId } });
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          qtyFrom: r.qtyFrom?.toString() ?? null,
+          qtyTo: r.qtyTo?.toString() ?? null,
+          sale: r.sale?.toString() ?? null,
+          saleMin: r.saleMin?.toString() ?? null,
+          saleMax: r.saleMax?.toString() ?? null,
+        };
+      break;
+    }
   }
 
   return out;
@@ -445,6 +485,19 @@ export async function getMasterRecord(key: string, id: string): Promise<Record<s
       return prisma.organizationGroup.findUnique({ where: { id } });
     case "clauses":
       return prisma.clauseMaster.findUnique({ where: { id } });
+    case "online-tariffs": {
+      const r = await prisma.onlineTariff.findUnique({ where: { id } });
+      return r
+        ? {
+            ...r,
+            qtyFrom: r.qtyFrom?.toString() ?? null,
+            qtyTo: r.qtyTo?.toString() ?? null,
+            sale: r.sale?.toString() ?? null,
+            saleMin: r.saleMin?.toString() ?? null,
+            saleMax: r.saleMax?.toString() ?? null,
+          }
+        : null;
+    }
     default:
       return null;
   }

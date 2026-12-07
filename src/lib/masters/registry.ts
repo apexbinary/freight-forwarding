@@ -85,6 +85,32 @@ async function carrierOrgOptions(companyId: string | null): Promise<FieldOption[
   return rows.map((o) => ({ value: o.id, label: o.name }));
 }
 
+async function branchOptions(companyId: string | null): Promise<FieldOption[]> {
+  const rows = await prisma.branch.findMany({
+    where: companyId ? { companyId } : undefined,
+    orderBy: { name: "asc" },
+  });
+  return rows.map((b) => ({ value: b.id, label: b.name }));
+}
+
+async function organizationOptions(companyId: string | null): Promise<FieldOption[]> {
+  const rows = await prisma.organization.findMany({
+    where: companyId ? { companyId } : undefined,
+    orderBy: { name: "asc" },
+  });
+  return rows.map((o) => ({ value: o.id, label: o.name }));
+}
+
+const DEPARTMENT_OPTIONS: FieldOption[] = [
+  "AIR_EXPORT",
+  "AIR_IMPORT",
+  "LCL_EXPORT",
+  "LCL_IMPORT",
+  "SEA_EXPORT_FCL",
+  "SEA_IMPORT_FCL",
+  "TRANSPORTATION",
+].map((d) => ({ value: d, label: d.replaceAll("_", " ") }));
+
 export const MASTER_REGISTRY: Record<string, MasterDef> = {
   countries: {
     key: "countries",
@@ -646,6 +672,52 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
       { name: "remarks", label: "Remarks", type: "text" },
     ],
     delegate: prisma.clauseMaster,
+  },
+  "online-tariffs": {
+    key: "online-tariffs",
+    label: "Online Tariff",
+    pluralLabel: "Online Tariff Master",
+    companyScoped: true,
+    moduleCode: "QUOTATION",
+    columns: [
+      { key: "branchName", label: "Branch" },
+      { key: "department", label: "Department" },
+      { key: "orgName", label: "Organization" },
+      { key: "lineNo", label: "Line No" },
+      { key: "status", label: "Status" },
+      { key: "description", label: "Description" },
+      { key: "ofd", label: "OFD" },
+      { key: "incoTerm", label: "INCO Term" },
+      { key: "unit", label: "Unit" },
+      { key: "qtyFrom", label: "Qty From" },
+      { key: "qtyTo", label: "Qty To" },
+      { key: "originName", label: "Origin" },
+      { key: "destinationName", label: "Destination" },
+      { key: "sale", label: "Sale" },
+      { key: "saleMin", label: "Sale min" },
+      { key: "saleMax", label: "Sale max" },
+      { key: "remarks", label: "Remarks" },
+    ],
+    buildFields: async (companyId) => [
+      { name: "branchId", label: "Branch", type: "select", options: await branchOptions(companyId) },
+      { name: "department", label: "Department", type: "select", options: DEPARTMENT_OPTIONS },
+      { name: "orgId", label: "Organization", type: "select", options: await organizationOptions(companyId) },
+      { name: "lineNo", label: "Line No", type: "text" },
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "description", label: "Description", type: "text" },
+      { name: "ofd", label: "OFD", type: "text" },
+      { name: "incoTerm", label: "INCO Term", type: "text" },
+      { name: "unit", label: "Unit", type: "text" },
+      { name: "qtyFrom", label: "Qty From", type: "decimal" },
+      { name: "qtyTo", label: "Qty To", type: "decimal" },
+      { name: "originId", label: "Origin", type: "select", options: await locationOptions() },
+      { name: "destinationId", label: "Destination", type: "select", options: await locationOptions() },
+      { name: "sale", label: "Sale", type: "decimal" },
+      { name: "saleMin", label: "Sale min", type: "decimal" },
+      { name: "saleMax", label: "Sale max", type: "decimal" },
+      { name: "remarks", label: "Remarks", type: "text" },
+    ],
+    delegate: prisma.onlineTariff,
   },
   // Employee moved to a bespoke tabbed page (src/app/(app)/hr/employees) —
   // it's a full-tabbed master like Organization, not a fit for the generic

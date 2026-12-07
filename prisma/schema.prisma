@@ -56,6 +56,7 @@ model Company {
   clientRequests     ClientRequest[]
   rateCharges        RateCharge[]
   salesBudgets       SalesBudget[]
+  onlineTariffs      OnlineTariff[]
 }
 
 model Branch {
@@ -76,6 +77,7 @@ model Branch {
   employees        Employee[]
   organizations    Organization[]
   leaveRequests    LeaveRequest[]
+  onlineTariffs    OnlineTariff[]
 
   @@unique([companyId, code])
 }
@@ -425,6 +427,8 @@ model Location {
   salesBudgetsAsPor         SalesBudget[]  @relation("SalesBudgetPor")
   salesBudgetsAsPof         SalesBudget[]  @relation("SalesBudgetPof")
   organizationsAsPort       Organization[] @relation("OrganizationPort")
+  onlineTariffsAsOrigin      OnlineTariff[] @relation("OnlineTariffOrigin")
+  onlineTariffsAsDestination OnlineTariff[] @relation("OnlineTariffDestination")
 
   @@unique([type, code])
   @@index([countryId])
@@ -645,6 +649,7 @@ model Organization {
   salesBudgetsAsClient    SalesBudget[]    @relation("SalesBudgetClient")
   salesBudgetsAsCarrier   SalesBudget[]    @relation("SalesBudgetCarrier")
   clauseMastersAsCarrier  ClauseMaster[]
+  onlineTariffs           OnlineTariff[]
 
   @@unique([companyId, code])
 }
@@ -1479,6 +1484,41 @@ model Quotation {
   createdBy User?   @relation("QuotationCreatedBy", fields: [createdById], references: [id])
 
   @@unique([companyId, quoteNo])
+}
+
+// 04 Q2 "Online Tariff Master" — a standing rate-tariff registry, generic
+// per (branch, department, organization, origin/destination, qty band).
+// "OFD" is kept as a raw literal field since 04 only confirms the column
+// header text, not what it's an abbreviation for.
+model OnlineTariff {
+  id           String    @id @default(cuid())
+  companyId    String
+  branchId     String?
+  department   Department?
+  orgId        String?
+  lineNo       String?
+  status       Status    @default(ACTIVE)
+  description  String?
+  ofd          String?
+  incoTerm     String?
+  unit         String?
+  qtyFrom      Decimal?  @db.Decimal(12, 2)
+  qtyTo        Decimal?  @db.Decimal(12, 2)
+  originId     String?
+  destinationId String?
+  sale         Decimal?  @db.Decimal(14, 2)
+  saleMin      Decimal?  @db.Decimal(14, 2)
+  saleMax      Decimal?  @db.Decimal(14, 2)
+  remarks      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company   @relation(fields: [companyId], references: [id])
+  branch      Branch?   @relation(fields: [branchId], references: [id])
+  org         Organization? @relation(fields: [orgId], references: [id])
+  origin      Location? @relation("OnlineTariffOrigin", fields: [originId], references: [id])
+  destination Location? @relation("OnlineTariffDestination", fields: [destinationId], references: [id])
 }
 
 // ---------------------------------------------------------------------------
