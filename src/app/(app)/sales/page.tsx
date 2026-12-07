@@ -48,6 +48,12 @@ export default function SalesHomePage() {
             description: "A/R Receivables Ageing Report and GP Statistics.",
             icon: "bar-chart",
           },
+          {
+            href: "/sales/reports",
+            title: "Reports - Sales",
+            description: "A/R Aging, Lost Client, Profitability, Salesperson Performance, and more.",
+            icon: "clipboard",
+          },
         ]}
       />
     </div>

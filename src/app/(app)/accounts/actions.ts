@@ -156,6 +156,42 @@ export async function changeVoucherStatus(
   revalidatePath(pathname);
 }
 
+// Plain-form variant of changeVoucherStatus for inline approve/reject
+// buttons on list pages (e.g. Salespersonwise Invoice's "Change Status"
+// column) - same signature shape as HR's decideLeaveRequest, since a
+// Server Component list page can't use useActionState for multiple
+// per-row forms the way the voucher detail page's Client Component does.
+export async function quickChangeVoucherStatus(voucherId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const status = String(formData.get("status") ?? "") as VoucherStatus;
+  if (!status) return;
+
+  const current = await prisma.voucher.findFirst({ where: { id: voucherId, companyId: session.companyId } });
+  if (!current) return;
+
+  if (status === "POSTED" && current.status !== "POSTED") {
+    const result = await postVoucherToGL(session.companyId, voucherId);
+    if (!result.ok) return;
+  } else if (status !== "POSTED" && current.status === "POSTED") {
+    await unpostVoucherFromGL(voucherId);
+  }
+
+  await prisma.voucher.update({ where: { id: voucherId }, data: { status } });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "Voucher",
+    entityId: voucherId,
+    action: "STATUS_CHANGE",
+    changedById: session.userId,
+    remarks: `Status -> ${status}`,
+  });
+
+  revalidatePath("/sales/reports/salespersonwise-invoice");
+}
+
 export async function allocateVoucher(
   paymentVoucherId: string,
   pathname: string,

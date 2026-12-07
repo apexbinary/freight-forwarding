@@ -48,9 +48,23 @@ function addToBucket(buckets: AgingBuckets, outstanding: number, days: number) {
 // Open invoices of one type, aged as of `asOf` and grouped by organization —
 // shared by the Accounts Receivable/Payable Report sub-reports (04 M6) and
 // Management Dashboard Reports' per-row Client O/S columns on the main grid.
-export async function getAgingByOrganization(companyId: string, invoiceType: JtmCode, asOf: Date = new Date()) {
+export async function getAgingByOrganization(
+  companyId: string,
+  invoiceType: JtmCode,
+  asOf: Date = new Date(),
+  filters?: { coaId?: string; branchId?: string; controllingBranchId?: string; salesPersonId?: string; orgId?: string }
+) {
   const invoices = await prisma.voucher.findMany({
-    where: { companyId, jtmCode: invoiceType, status: { not: "CANCELLED" } },
+    where: {
+      companyId,
+      jtmCode: invoiceType,
+      status: { not: "CANCELLED" },
+      ...(filters?.coaId ? { coaId: filters.coaId } : {}),
+      ...(filters?.branchId ? { branchId: filters.branchId } : {}),
+      ...(filters?.controllingBranchId ? { controllingBranchId: filters.controllingBranchId } : {}),
+      ...(filters?.orgId ? { orgId: filters.orgId } : {}),
+      ...(filters?.salesPersonId ? { booking: { salesPersonId: filters.salesPersonId } } : {}),
+    },
     include: { allocationsReceived: true, org: true },
   });
 
