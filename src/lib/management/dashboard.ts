@@ -4,6 +4,9 @@ import type { Department } from "@/generated/prisma/client";
 export type DashboardFilters = {
   companyId: string;
   department?: Department;
+  branchId?: string;
+  from?: Date;
+  to?: Date;
 };
 
 function monthKey(d: Date) {
@@ -14,6 +17,15 @@ export async function getManagementDashboard(filters: DashboardFilters) {
   const where = {
     companyId: filters.companyId,
     ...(filters.department ? { department: filters.department } : {}),
+    ...(filters.branchId ? { branchId: filters.branchId } : {}),
+    ...(filters.from || filters.to
+      ? {
+          enquiryDate: {
+            ...(filters.from ? { gte: filters.from } : {}),
+            ...(filters.to ? { lte: filters.to } : {}),
+          },
+        }
+      : {}),
   };
 
   const bookings = await prisma.booking.findMany({
@@ -110,5 +122,48 @@ export async function getManagementDashboard(filters: DashboardFilters) {
     .map(([month, teu]) => ({ month, teu }))
     .sort((a, b) => a.month.localeCompare(b.month));
 
-  return { tiles, funnel, monthlyGPRows, topCustomersByGP, topCustomersByVolume, jobMonthTEURows };
+  // 04 M5's two confirmed chart types with no prior home: "No of Shipments
+  // by department and month" and "No of Jobs by department and month".
+  const shipmentsByDeptMonth = new Map<Department, Map<string, number>>();
+  const jobsByDeptMonth = new Map<Department, Map<string, number>>();
+
+  for (const b of bookings) {
+    if (b.shipmentNo && b.shipmentDate) {
+      const mKey = monthKey(b.shipmentDate);
+      if (!shipmentsByDeptMonth.has(b.department)) shipmentsByDeptMonth.set(b.department, new Map());
+      const byMonth = shipmentsByDeptMonth.get(b.department)!;
+      byMonth.set(mKey, (byMonth.get(mKey) ?? 0) + 1);
+    }
+    if (b.jobNo && b.jobDate) {
+      const mKey = monthKey(b.jobDate);
+      if (!jobsByDeptMonth.has(b.department)) jobsByDeptMonth.set(b.department, new Map());
+      const byMonth = jobsByDeptMonth.get(b.department)!;
+      byMonth.set(mKey, (byMonth.get(mKey) ?? 0) + 1);
+    }
+  }
+
+  function toDeptMonthRows(map: Map<Department, Map<string, number>>) {
+    return Array.from(map.entries())
+      .map(([department, byMonth]) => ({
+        department,
+        months: Array.from(byMonth.entries())
+          .map(([month, count]) => ({ month, count }))
+          .sort((a, b) => a.month.localeCompare(b.month)),
+      }))
+      .sort((a, b) => a.department.localeCompare(b.department));
+  }
+
+  const shipmentsByDeptMonthRows = toDeptMonthRows(shipmentsByDeptMonth);
+  const jobsByDeptMonthRows = toDeptMonthRows(jobsByDeptMonth);
+
+  return {
+    tiles,
+    funnel,
+    monthlyGPRows,
+    topCustomersByGP,
+    topCustomersByVolume,
+    jobMonthTEURows,
+    shipmentsByDeptMonthRows,
+    jobsByDeptMonthRows,
+  };
 }

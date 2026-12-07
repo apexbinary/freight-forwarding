@@ -1,5 +1,8 @@
 import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getManagementDashboard } from "@/lib/management/dashboard";
+import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import type { Department } from "@/generated/prisma/client";
 
 const DEPARTMENTS: Department[] = [
@@ -42,16 +45,33 @@ function Bar({ label, value, max, formatted }: { label: string; value: number; m
 export default async function ManagementDashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ department?: string }>;
+  searchParams: Promise<RawSearchParams>;
 }) {
-  const { department } = await searchParams;
+  const sp = await searchParams;
+  const department = param(sp, "department");
+  const branchId = param(sp, "branchId");
+  const from = param(sp, "from");
+  const to = param(sp, "to");
+
   const session = await getSession();
   if (!session) return null;
+
+  const branches = await prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } });
 
   const data = await getManagementDashboard({
     companyId: session.companyId,
     department: department ? (department as Department) : undefined,
+    branchId: branchId || undefined,
+    from: from ? new Date(from) : undefined,
+    to: to ? new Date(`${to}T23:59:59.999`) : undefined,
   });
+
+  const fields: FilterFieldDef[] = [
+    { type: "text", name: "from", label: "From Date" },
+    { type: "text", name: "to", label: "To Date" },
+    { type: "select", name: "department", label: "Department", options: DEPARTMENTS.map((d) => ({ value: d, label: d.replaceAll("_", " ") })) },
+    { type: "select", name: "branchId", label: "Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
+  ];
 
   const funnelMax = data.funnel.enquiries || 1;
   const gpByCurrency = new Map<string, { month: string; gp: number }[]>();
@@ -68,22 +88,9 @@ export default async function ManagementDashboardPage({
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-text">Management Dashboard</h1>
-        <form className="flex items-center gap-2">
-          <select name="department" defaultValue={department ?? ""} className="text-sm">
-            <option value="">All Departments</option>
-            {DEPARTMENTS.map((d) => (
-              <option key={d} value={d}>
-                {d.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2">
-            Apply
-          </button>
-        </form>
-      </div>
+      <h1 className="mb-4 text-lg font-semibold text-text">Management Dashboard</h1>
+
+      <FilterPanel showDateRange={false} fields={fields} values={{ from, to, department, branchId }} />
 
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatTile label="Enquiries" value={data.tiles.enquiries} />
@@ -150,7 +157,7 @@ export default async function ManagementDashboardPage({
         </section>
       </div>
 
-      <section>
+      <section className="mb-8">
         <h2 className="mb-3 text-sm font-semibold text-text">Job Month vs TEUs</h2>
         {data.jobMonthTEURows.length === 0 && <p className="text-sm text-text-faint">No jobs yet.</p>}
         <div className="max-w-xl space-y-2">
@@ -159,6 +166,48 @@ export default async function ManagementDashboardPage({
           ))}
         </div>
       </section>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-text">No of Shipments by Department and Month</h2>
+          {data.shipmentsByDeptMonthRows.length === 0 && <p className="text-sm text-text-faint">No shipments yet.</p>}
+          <div className="flex flex-col gap-6">
+            {data.shipmentsByDeptMonthRows.map((row) => {
+              const max = Math.max(1, ...row.months.map((m) => m.count));
+              return (
+                <div key={row.department} className="max-w-xl">
+                  <div className="mb-2 text-xs font-semibold uppercase text-text-faint">{row.department.replaceAll("_", " ")}</div>
+                  <div className="space-y-2">
+                    {row.months.map((m) => (
+                      <Bar key={m.month} label={m.month} value={m.count} max={max} formatted={String(m.count)} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-text">No of Jobs by Department and Month</h2>
+          {data.jobsByDeptMonthRows.length === 0 && <p className="text-sm text-text-faint">No jobs yet.</p>}
+          <div className="flex flex-col gap-6">
+            {data.jobsByDeptMonthRows.map((row) => {
+              const max = Math.max(1, ...row.months.map((m) => m.count));
+              return (
+                <div key={row.department} className="max-w-xl">
+                  <div className="mb-2 text-xs font-semibold uppercase text-text-faint">{row.department.replaceAll("_", " ")}</div>
+                  <div className="space-y-2">
+                    {row.months.map((m) => (
+                      <Bar key={m.month} label={m.month} value={m.count} max={max} formatted={String(m.count)} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
