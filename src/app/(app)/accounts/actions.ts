@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { nextVoucherNo } from "@/lib/documents/numbering";
 import { postVoucherToGL, unpostVoucherFromGL } from "@/lib/accounts/gl";
+import { slugFromJtmCode } from "@/lib/documents/voucherTypes";
 import type { JtmCode, VoucherStatus } from "@/generated/prisma/client";
 
 const INVOICE_TYPES: JtmCode[] = ["SALES_INVOICE", "PURCHASE_INVOICE"];
@@ -72,7 +73,7 @@ export async function createInvoiceVoucher(
   });
 
   revalidatePath(`/bookings/${bookingId}`);
-  redirect(`/accounts/vouchers/${voucher.id}`);
+  redirect(`/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}`);
 }
 
 export async function createSimpleVoucher(
@@ -117,7 +118,7 @@ export async function createSimpleVoucher(
     changedById: session.userId,
   });
 
-  redirect(`/accounts/vouchers/${voucher.id}`);
+  redirect(`/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}`);
 }
 
 export async function changeVoucherStatus(
