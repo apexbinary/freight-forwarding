@@ -28,6 +28,12 @@ export default function ManagementHomePage() {
             icon: "clipboard",
           },
           {
+            href: "/management/dashboard-reports",
+            title: "Management Dashboard - Reports",
+            description: "Open Job Status, Pending Claims, GP Statistics, and A/R & A/P ageing.",
+            icon: "clipboard",
+          },
+          {
             href: "/management/user-access",
             title: "User Access",
             description: "Users with their status, type, and rights.",

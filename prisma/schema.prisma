@@ -641,6 +641,11 @@ model Organization {
   kycValidUpto        DateTime?
   remarks             String?
 
+  // Added for the Accounts Receivable/Payable Report sub-reports (04
+  // M6) — credit terms granted to this organization.
+  creditDays  Int?
+  creditLimit Decimal? @db.Decimal(14, 2)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1014,6 +1019,9 @@ enum PartyType {
   // generic AGENT role above.
   ORIGIN_AGENT
   DESTINATION_AGENT
+  // Added for Management Dashboard Reports (04 M6) — confirmed as its
+  // own column distinct from Origin/Destination Agent above.
+  DELIVERY_AGENT
 }
 
 enum QuotationStatus {
@@ -1122,6 +1130,15 @@ model Booking {
   // lifecycle's operationalStatus/jobStatus fields.
   latestKpiStatus     String?
   latestKpiUpdateDate DateTime?
+
+  // Added for Management Dashboard Reports (04 M6) — the "Open Job
+  // Status" 36-column grid and its Pending Claims sub-report.
+  vehicleNumber     String?
+  ata               DateTime?
+  operationsRemarks String?
+  doDate            DateTime?
+  proofOfDelivery   String?
+  claimDate         DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
