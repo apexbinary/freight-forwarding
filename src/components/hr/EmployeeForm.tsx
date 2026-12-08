@@ -53,11 +53,48 @@ type Values = {
 
 const TABS = ["Personal Details", "Leave Details", "Employee Details", "Salary"] as const;
 
+// Confirmed live against fresacloud.com's Employee Profile form (screenshots,
+// 2026-12-08) — option lists kept verbatim including the source app's own
+// typos (SEA EXPORT FULL CONTANER LOAD, MANAGMENT), same "don't invent/fix
+// the reference app's data" convention used elsewhere in this clone.
+const EMPLOYEE_TYPE_OPTIONS = ["Auditor", "Administrator", "BO User", "Trainee", "User"];
+const EMPLOYMENT_STATUS_OPTIONS = [
+  "FULL-TIME",
+  "ON-CALL",
+  "PART-TIME",
+  "PROBATION",
+  "RELIEVED",
+  "RESIGNED",
+  "TEMPORARY",
+  "TERMINATED",
+  "TRAINEE",
+];
+const DESIGNATION_OPTIONS = ["ACCOUNTS MANAGER", "CEO", "MANAGMENT"];
+const DEPARTMENT_OPTIONS = [
+  "ACCOUNTS",
+  "AIR EXPORT",
+  "AIR IMPORT",
+  "LCL EXPORT",
+  "LCL IMPORT",
+  "SALES",
+  "SEA EXPORT FULL CONTANER LOAD",
+  "SEA IMPORT FULL CONTANER LOAD",
+  "TRANSPORTATION",
+];
+
 // Education Details/Address/Documents/Work Experience/Account Details/Bank
 // moved to the employee detail page (/hr/employees/[id]) as real one-to-many
 // child-record tabs — they need their own add-forms per row, which doesn't
 // fit inside this single flat create/edit modal. Same split as Organization's
 // Addresses/Contacts/Accounts tabs living only on its detail page.
+
+// Pre-existing records (seeded before these option lists were confirmed
+// live) may hold a value outside the confirmed list — prepend it rather
+// than silently dropping it the next time this form is opened and saved.
+function withCurrentValue(options: string[], current?: string | null) {
+  if (!current || options.includes(current)) return options;
+  return [current, ...options];
+}
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
@@ -121,19 +158,47 @@ export function EmployeeForm({
         <Field label="Display Name" required>
           <input name="displayName" defaultValue={v.displayName ?? ""} required />
         </Field>
-        {/* TODO(04 H1): Employee Type / Employment Status option lists aren't
-            enumerated beyond "dropdown" — free text in place of invented options. */}
         <Field label="Employee Type" required>
-          <input name="employeeType" defaultValue={v.employeeType ?? ""} required />
+          <select name="employeeType" defaultValue={v.employeeType ?? ""} required>
+            <option value="" disabled>
+              - Select -
+            </option>
+            {withCurrentValue(EMPLOYEE_TYPE_OPTIONS, v.employeeType).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Employment Status">
-          <input name="employmentStatus" defaultValue={v.employmentStatus ?? ""} />
+          <select name="employmentStatus" defaultValue={v.employmentStatus ?? ""}>
+            <option value="">- Select -</option>
+            {withCurrentValue(EMPLOYMENT_STATUS_OPTIONS, v.employmentStatus).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Designation">
-          <input name="designation" defaultValue={v.designation ?? ""} />
+          <select name="designation" defaultValue={v.designation ?? ""}>
+            <option value="">- Select -</option>
+            {withCurrentValue(DESIGNATION_OPTIONS, v.designation).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Department">
-          <input name="department" defaultValue={v.department ?? ""} />
+          <select name="department" defaultValue={v.department ?? ""}>
+            <option value="">- Select -</option>
+            {withCurrentValue(DEPARTMENT_OPTIONS, v.department).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Department Head">
           <select name="departmentHeadId" defaultValue={v.departmentHeadId ?? ""}>

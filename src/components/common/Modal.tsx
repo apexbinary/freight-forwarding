@@ -16,7 +16,11 @@ export function Modal({
   maxWidthClassName?: string;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 text-left">
+      {/* text-left resets text-align inheritance — the trigger button (and
+          this modal with it) is often rendered inside a right-aligned table
+          cell (e.g. an Actions column), and position:fixed doesn't stop
+          text-align from inheriting down the DOM tree. */}
       <div className={`flex max-h-[90vh] w-full ${maxWidthClassName} flex-col rounded-lg border border-border bg-bg-1`}>
         <div className="flex items-center justify-between px-6 pt-6">
           <h2 className="text-base font-semibold text-text">{title}</h2>

@@ -62,7 +62,7 @@ export function SearchableTable({
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className={`px-3 py-2 font-medium ${c.align === "right" ? "text-right" : ""} ${c.className ?? ""}`}
+                  className={`whitespace-nowrap px-3 py-2 font-medium ${c.align === "right" ? "text-right" : ""} ${c.className ?? ""}`}
                 >
                   {c.label}
                 </th>
@@ -89,7 +89,7 @@ export function SearchableTable({
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    className={`px-3 py-2 ${c.align === "right" ? "text-right" : ""} ${c.className ?? ""}`}
+                    className={`whitespace-nowrap px-3 py-2 ${c.align === "right" ? "text-right" : ""} ${c.className ?? ""}`}
                   >
                     {row.cells[c.key] ?? "—"}
                   </td>

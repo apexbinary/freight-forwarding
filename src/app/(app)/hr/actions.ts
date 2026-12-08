@@ -153,24 +153,6 @@ export async function updateEmployee(id: string, _prev: { error?: string } | und
   redirect("/hr/employees");
 }
 
-export async function deleteEmployee(id: string) {
-  const session = await getSession();
-  if (!session) throw new Error("UNAUTHENTICATED");
-  requirePermission(session, "HR", "delete");
-
-  await prisma.employee.delete({ where: { id } });
-
-  await recordAudit({
-    companyId: session.companyId,
-    entityType: "Employee",
-    entityId: id,
-    action: "DELETE",
-    changedById: session.userId,
-  });
-
-  revalidatePath("/hr/employees");
-}
-
 export async function createLeaveRequest(_prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
