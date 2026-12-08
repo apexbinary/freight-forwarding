@@ -27,6 +27,7 @@ import {
   ClipboardList,
   UserCog,
   KeyRound,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +60,7 @@ export const ICONS = {
   clipboard: ClipboardList,
   "user-cog": UserCog,
   key: KeyRound,
+  upload: Upload,
 } satisfies Record<string, LucideIcon>;
 
 export type IconKey = keyof typeof ICONS;

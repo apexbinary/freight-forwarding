@@ -19,6 +19,18 @@ export default function HrHomePage() {
             description: "Generate and track monthly salary payments",
             icon: "wallet",
           },
+          {
+            href: "/hr/salary-upload",
+            title: "Salary Upload - Payroll",
+            description: "Bulk paste-upload salary rows by period.",
+            icon: "upload",
+          },
+          {
+            href: "/hr/reports",
+            title: "Reports - HR",
+            description: "Annual Leave Report.",
+            icon: "clipboard",
+          },
         ]}
       />
     </div>

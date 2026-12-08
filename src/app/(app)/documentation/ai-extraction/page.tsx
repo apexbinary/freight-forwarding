@@ -11,8 +11,11 @@ export default async function AiExtractionPage() {
 
   const [jobs, bookings] = await Promise.all([
     prisma.aiExtractionJob.findMany({
-      where: { companyId: session.companyId },
-      include: { booking: true, files: true },
+      where: {
+        companyId: session.companyId,
+        kind: { in: ["SINGLE_FILE", "TWO_FILE_COMPARE", "N_FILE_COMPARE"] },
+      },
+      include: { booking: true, organization: true, files: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.booking.findMany({ where: { companyId: session.companyId }, orderBy: { enquiryDate: "desc" } }),
@@ -38,7 +41,7 @@ export default async function AiExtractionPage() {
           { key: "created", label: "Created" },
         ]}
         rows={jobs.map((j): SearchableRow => {
-          const bookingLabel = j.booking.jobNo ?? j.booking.shipmentNo ?? j.booking.enquiryNo;
+          const bookingLabel = j.booking?.jobNo ?? j.booking?.shipmentNo ?? j.booking?.enquiryNo ?? j.organization?.name ?? "—";
           return {
             key: j.id,
             search: [bookingLabel, j.kind, j.provider].filter(Boolean).join(" "),

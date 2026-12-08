@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { DetailHeader } from "@/components/detail/DetailHeader";
 import { updateExtractionNotes } from "../actions";
+import { addOrganizationContact } from "../../../masters/organizations/actions";
 
 export default async function AiExtractionDetailPage({
   params,
@@ -16,25 +17,46 @@ export default async function AiExtractionDetailPage({
 
   const job = await prisma.aiExtractionJob.findFirst({
     where: { id, companyId: session.companyId },
-    include: { booking: true, files: { include: { attachment: true }, orderBy: { slot: "asc" } } },
+    include: {
+      booking: true,
+      organization: true,
+      files: { include: { attachment: true }, orderBy: { slot: "asc" } },
+    },
   });
   if (!job) notFound();
 
   const boundUpdateNotes = updateExtractionNotes.bind(null, job.id);
 
+  const entityLabel = job.booking
+    ? job.booking.jobNo ?? job.booking.shipmentNo ?? job.booking.enquiryNo
+    : job.organization?.name ?? "—";
+
+  const backHref =
+    job.kind === "VENDOR_QUOTE_COMPARE"
+      ? "/quotations/vendor-quotation-analyzer"
+      : job.kind === "VISITING_CARD"
+        ? "/sales/visiting-card-extractor"
+        : "/documentation/ai-extraction";
+
   return (
     <div>
       <DetailHeader
-        title={`${job.kind.replaceAll("_", " ")} — ${job.booking.jobNo ?? job.booking.shipmentNo ?? job.booking.enquiryNo}`}
+        title={`${job.kind.replaceAll("_", " ")} — ${entityLabel}`}
         subtitle={job.provider ?? undefined}
-        backHref="/documentation/ai-extraction"
+        backHref={backHref}
       />
 
       <div className="max-w-2xl space-y-4">
         <div>
-          <Link href={`/bookings/${job.booking.id}`} className="text-sm text-accent hover:underline">
-            View booking
-          </Link>
+          {job.booking ? (
+            <Link href={`/bookings/${job.booking.id}`} className="text-sm text-accent hover:underline">
+              View booking
+            </Link>
+          ) : job.organization ? (
+            <Link href={`/masters/organizations/${job.organization.id}`} className="text-sm text-accent hover:underline">
+              View organization
+            </Link>
+          ) : null}
         </div>
 
         {job.query && (
@@ -78,6 +100,27 @@ export default async function AiExtractionDetailPage({
             </button>
           </form>
         </div>
+
+        {job.kind === "VISITING_CARD" && job.organization && (
+          <div>
+            <div className="mb-1 text-xs font-semibold uppercase text-text-faint">
+              Save Extracted Contact to Organization
+            </div>
+            <form
+              action={addOrganizationContact.bind(null, job.organization.id)}
+              className="grid grid-cols-2 gap-2 text-sm"
+            >
+              <input name="name" placeholder="Name *" required />
+              <input name="designation" placeholder="Designation" />
+              <input name="phone" placeholder="Phone" />
+              <input name="mobile" placeholder="Mobile" />
+              <input name="email" placeholder="Email" className="col-span-2" />
+              <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white">
+                Save to Organization Contacts
+              </button>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );

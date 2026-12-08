@@ -59,6 +59,7 @@ model Company {
   onlineTariffs      OnlineTariff[]
   chargeTemplates    ChargeTemplate[]
   paymentRequests    PaymentRequest[]
+  backupRequests     BackupRequest[]
 }
 
 model Branch {
@@ -176,6 +177,7 @@ model User {
   leaveDecisions               LeaveRequest[]
   aiExtractionJobs             AiExtractionJob[]
   notificationLogs             NotificationLog[]
+  backupRequests               BackupRequest[]
   bookingsCreated              Booking[]          @relation("BookingCreatedBy")
   bookingsAsSalesPerson        Booking[]          @relation("BookingSalesPerson")
   bookingsAsPricingCoordinator Booking[]          @relation("BookingPricingCoordinator")
@@ -682,6 +684,7 @@ model Organization {
   onlineTariffs           OnlineTariff[]
   chargeTemplates         ChargeTemplate[]
   paymentRequests         PaymentRequest[]
+  aiExtractionJobs        AiExtractionJob[]
 
   @@unique([companyId, code])
 }
@@ -1358,7 +1361,8 @@ model Division {
   // 04-reference-field-inventory.md "Create forms" > Division Details.
   remarks String?
 
-  company Company @relation(fields: [companyId], references: [id])
+  company        Company         @relation(fields: [companyId], references: [id])
+  salaryPayments SalaryPayment[]
 
   @@unique([companyId, code])
 }
@@ -1889,6 +1893,17 @@ model Employee {
   bankAccountName String?
   remarks         String?
 
+  // 04-reference-field-inventory.md H5 "Annual Leave Report" — Last Leave
+  // From/Upto, Last Duty Resume Date, and Leave History are derived at
+  // render time from LeaveRequest rather than stored here.
+  allowance           Decimal?  @db.Decimal(12, 2)
+  basicSalary          Decimal?  @db.Decimal(12, 2)
+  totalSalary          Decimal?  @db.Decimal(12, 2)
+  leaveSalaryPaidUpto  DateTime?
+  accruedGratuity      Decimal?  @db.Decimal(12, 2)
+  accruedLeaveDays     Int?
+  accruedLeaveSalary   Decimal?  @db.Decimal(12, 2)
+
   company        Company         @relation(fields: [companyId], references: [id])
   branch         Branch?         @relation(fields: [branchId], references: [id])
   departmentHead Employee?       @relation("EmployeeDepartmentHead", fields: [departmentHeadId], references: [id])
@@ -1982,9 +1997,19 @@ model SalaryPayment {
   chequeRefDate DateTime?
   voucherNo    String?
 
+  // 04-reference-field-inventory.md H4 "Salary Ledger Upload" step-1 fields,
+  // set when a payment row is created via the bulk paste-upload rather than
+  // Prepare Payroll/Create.
+  period      String?
+  exRate      Decimal?  @db.Decimal(10, 4)
+  category    String?
+  divisionId  String?
+  narration   String?
+
   company  Company   @relation(fields: [companyId], references: [id])
   employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   currency Currency? @relation(fields: [currencyId], references: [id])
+  division Division? @relation(fields: [divisionId], references: [id])
 
   @@unique([employeeId, month])
 }
@@ -2003,6 +2028,13 @@ enum AiExtractionKind {
   SINGLE_FILE
   TWO_FILE_COMPARE
   N_FILE_COMPARE
+  // 04-reference-field-inventory.md Q4 "Vendor Quotation Analyzer (AI)" —
+  // same N-file-compare upload shape as N_FILE_COMPARE, kept as its own
+  // value so the Quotations list can filter to exactly these jobs.
+  VENDOR_QUOTE_COMPARE
+  // Sales "Visiting Card Data Extractor (AI)" — same single-file+provider
+  // shape as SINGLE_FILE, but scoped to an Organization, not a Booking.
+  VISITING_CARD
 }
 
 enum AiProvider {
@@ -2011,20 +2043,25 @@ enum AiProvider {
 }
 
 model AiExtractionJob {
-  id          String           @id @default(cuid())
-  companyId   String
-  bookingId   String
-  kind        AiExtractionKind
-  provider    AiProvider?
-  query       String?
-  manualNotes String?
-  createdById String
-  createdAt   DateTime         @default(now())
+  id             String           @id @default(cuid())
+  companyId      String
+  // Nullable: VISITING_CARD jobs are scoped to an Organization instead of
+  // a Booking (exactly one of the two is set, enforced in app code — a
+  // DB-level XOR check wasn't worth the raw-SQL migration for 2 kinds).
+  bookingId      String?
+  organizationId String?
+  kind           AiExtractionKind
+  provider       AiProvider?
+  query          String?
+  manualNotes    String?
+  createdById    String
+  createdAt      DateTime         @default(now())
 
-  company   Company            @relation(fields: [companyId], references: [id])
-  booking   Booking            @relation(fields: [bookingId], references: [id])
-  createdBy User               @relation(fields: [createdById], references: [id])
-  files     AiExtractionFile[]
+  company      Company            @relation(fields: [companyId], references: [id])
+  booking      Booking?           @relation(fields: [bookingId], references: [id])
+  organization Organization?      @relation(fields: [organizationId], references: [id])
+  createdBy    User               @relation(fields: [createdById], references: [id])
+  files        AiExtractionFile[]
 }
 
 model AiExtractionFile {
@@ -2072,6 +2109,31 @@ model NotificationLog {
   sentBy  User    @relation(fields: [sentById], references: [id])
 
   @@index([entityType, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// Management "Data Backup Export" (04 M2) — 21 checkbox categories across
+// 3 groups (Master Data / Reports / Transactions) requested as one backup
+// job, same "stubbed service, logged not actually run" pattern as EDI/
+// WhatsApp above: no real export file is generated, the request is just
+// recorded. The real app's "ready by 5:00 AM next day" / "48h link expiry"
+// rules are enforced nowhere since nothing is ever produced.
+// ---------------------------------------------------------------------------
+
+enum BackupRequestStatus {
+  STUBBED
+}
+
+model BackupRequest {
+  id            String              @id @default(cuid())
+  companyId     String
+  categories    String[]
+  status        BackupRequestStatus @default(STUBBED)
+  requestedById String
+  requestedAt   DateTime            @default(now())
+
+  company     Company @relation(fields: [companyId], references: [id])
+  requestedBy User    @relation(fields: [requestedById], references: [id])
 }
 
 // ---------------------------------------------------------------------------

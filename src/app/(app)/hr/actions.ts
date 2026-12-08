@@ -287,6 +287,106 @@ export async function generatePayroll(_prev: { error?: string } | undefined, for
   revalidatePath("/hr/payroll");
 }
 
+// 04-reference-field-inventory.md H4 "Salary Ledger Upload" step-1 fields.
+// Same paste-box convention as Container No./Transport/Truck-Position
+// uploads — one row per employee: employeeCode,earnings,deductions.
+export async function uploadSalaryLedger(_prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "create");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const salaryDateRaw = String(formData.get("salaryDate") ?? "");
+  if (!salaryDateRaw) return { error: "Salary Date is required." };
+  const salaryDate = new Date(salaryDateRaw);
+  const month = new Date(salaryDate.getFullYear(), salaryDate.getMonth(), 1);
+
+  const period = optionalString(formData, "period");
+  const exRateRaw = String(formData.get("exRate") ?? "1").trim();
+  const exRate = exRateRaw === "" ? 1 : Number(exRateRaw);
+  const category = optionalString(formData, "category") ?? "GENERAL";
+  const divisionId = optionalString(formData, "divisionId");
+  const narration = optionalString(formData, "narration");
+  const remarks = optionalString(formData, "remarks");
+
+  const inr = await prisma.currency.findFirst({ where: { code: "INR" } });
+
+  const rowsRaw = String(formData.get("rows") ?? "")
+    .split("\n")
+    .map((r) => r.trim())
+    .filter(Boolean);
+  if (rowsRaw.length === 0) return { error: "At least one row is required." };
+
+  let created = 0;
+  let skipped = 0;
+  for (const line of rowsRaw) {
+    const [employeeCode, earningsRaw, deductionsRaw] = line.split(",").map((v) => v.trim());
+    if (!employeeCode) {
+      skipped++;
+      continue;
+    }
+    const employee = await prisma.employee.findFirst({ where: { companyId: session.companyId, employeeCode } });
+    if (!employee) {
+      skipped++;
+      continue;
+    }
+    const earnings = earningsRaw ? Number(earningsRaw) : 0;
+    const deductions = deductionsRaw ? Number(deductionsRaw) : 0;
+    const amount = earnings - deductions;
+
+    await prisma.salaryPayment.upsert({
+      where: { employeeId_month: { employeeId: employee.id, month } },
+      create: {
+        companyId: session.companyId,
+        employeeId: employee.id,
+        month,
+        amount,
+        salaryDate,
+        earnings,
+        deductions,
+        currencyId: inr?.id,
+        period,
+        exRate,
+        category,
+        divisionId,
+        narration,
+        remarks,
+      },
+      update: {
+        amount,
+        salaryDate,
+        earnings,
+        deductions,
+        currencyId: inr?.id,
+        period,
+        exRate,
+        category,
+        divisionId,
+        narration,
+        remarks,
+      },
+    });
+    created++;
+  }
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "SalaryPayment",
+    entityId: salaryDateRaw,
+    action: "CREATE",
+    changedById: session.userId,
+    remarks: `Salary ledger upload: ${created} row(s) applied, ${skipped} skipped`,
+  });
+
+  revalidatePath("/hr/salary-upload");
+  revalidatePath("/hr/payroll");
+  return { error: skipped > 0 ? `${created} applied, ${skipped} row(s) skipped (employee code not found).` : undefined };
+}
+
 export async function markSalaryPaid(id: string) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");

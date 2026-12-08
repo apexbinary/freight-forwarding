@@ -54,6 +54,12 @@ export default function SalesHomePage() {
             description: "A/R Aging, Lost Client, Profitability, Salesperson Performance, and more.",
             icon: "clipboard",
           },
+          {
+            href: "/sales/visiting-card-extractor",
+            title: "Visiting Card Data Extractor (AI)",
+            description: "Scan a business card and save extracted contact info to an Organization.",
+            icon: "scan",
+          },
         ]}
       />
     </div>

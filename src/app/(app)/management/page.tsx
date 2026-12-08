@@ -45,6 +45,12 @@ export default function ManagementHomePage() {
             description: "Per-user Enquiry/Quote/Shipment/Job/Voucher/Call Sheet activity counts.",
             icon: "bar-chart",
           },
+          {
+            href: "/management/data-backup-export",
+            title: "Data Backup Export",
+            description: "21 export categories across Master Data/Reports/Transactions.",
+            icon: "database",
+          },
         ]}
       />
     </div>

@@ -12,39 +12,58 @@ import type { AiExtractionKind, AiProvider } from "@/generated/prisma/client";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-async function saveFile(companyId: string, bookingId: string, uploadedById: string, file: File) {
+async function saveFile(companyId: string, entityType: "Booking" | "Organization", entityId: string, uploadedById: string, file: File) {
   const safeOriginalName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
   const storedName = `${randomUUID()}-${safeOriginalName}`;
-  const dir = path.join(process.cwd(), "public", "uploads", "Booking", bookingId);
+  const dir = path.join(process.cwd(), "public", "uploads", entityType, entityId);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, storedName), Buffer.from(await file.arrayBuffer()));
 
   return prisma.attachment.create({
     data: {
       companyId,
-      entityType: "Booking",
-      entityId: bookingId,
+      entityType,
+      entityId,
       type: "INTERNAL",
-      fileUrl: `/uploads/Booking/${bookingId}/${storedName}`,
+      fileUrl: `/uploads/${entityType}/${entityId}/${storedName}`,
       fileName: file.name,
       uploadedById,
     },
   });
 }
 
+// Shared engine behind Documentation's generic AI Document Extraction page,
+// Quotations' Vendor Quotation Analyzer (kind=VENDOR_QUOTE_COMPARE, booking-
+// scoped), and Sales' Visiting Card Data Extractor (kind=VISITING_CARD,
+// organization-scoped instead of booking-scoped) — same cross-module
+// server-action-import pattern already used by generateEdi (bookings/actions.ts).
 export async function createAiExtractionJob(_prev: { error?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
-  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingId = String(formData.get("bookingId") ?? "").trim() || null;
+  const organizationId = String(formData.get("organizationId") ?? "").trim() || null;
   const kind = String(formData.get("kind") ?? "") as AiExtractionKind;
   const provider = String(formData.get("provider") ?? "") as AiProvider | "";
   const query = String(formData.get("query") ?? "").trim() || null;
 
-  if (!bookingId || !kind) return { error: "Booking and extraction type are required." };
+  if (!kind) return { error: "Extraction type is required." };
 
-  const booking = await prisma.booking.findFirst({ where: { id: bookingId, companyId: session.companyId } });
-  if (!booking) return { error: "Booking not found." };
+  let entityType: "Booking" | "Organization";
+  let entityId: string;
+  if (kind === "VISITING_CARD") {
+    if (!organizationId) return { error: "Organization is required." };
+    const org = await prisma.organization.findFirst({ where: { id: organizationId, companyId: session.companyId } });
+    if (!org) return { error: "Organization not found." };
+    entityType = "Organization";
+    entityId = organizationId;
+  } else {
+    if (!bookingId) return { error: "Booking is required." };
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, companyId: session.companyId } });
+    if (!booking) return { error: "Booking not found." };
+    entityType = "Booking";
+    entityId = bookingId;
+  }
 
   const files: File[] = [];
   for (const key of ["file1", "file2", "file3"]) {
@@ -59,7 +78,8 @@ export async function createAiExtractionJob(_prev: { error?: string } | undefine
   const job = await prisma.aiExtractionJob.create({
     data: {
       companyId: session.companyId,
-      bookingId,
+      bookingId: entityType === "Booking" ? entityId : null,
+      organizationId: entityType === "Organization" ? entityId : null,
       kind,
       provider: provider || null,
       query,
@@ -69,7 +89,7 @@ export async function createAiExtractionJob(_prev: { error?: string } | undefine
   });
 
   for (let i = 0; i < files.length; i++) {
-    const attachment = await saveFile(session.companyId, bookingId, session.userId, files[i]);
+    const attachment = await saveFile(session.companyId, entityType, entityId, session.userId, files[i]);
     await prisma.aiExtractionFile.create({
       data: { jobId: job.id, attachmentId: attachment.id, slot: i },
     });
@@ -83,7 +103,13 @@ export async function createAiExtractionJob(_prev: { error?: string } | undefine
     changedById: session.userId,
   });
 
-  revalidatePath("/documentation/ai-extraction");
+  const redirectBase =
+    kind === "VENDOR_QUOTE_COMPARE"
+      ? "/quotations/vendor-quotation-analyzer"
+      : kind === "VISITING_CARD"
+        ? "/sales/visiting-card-extractor"
+        : "/documentation/ai-extraction";
+  revalidatePath(redirectBase);
   redirect(`/documentation/ai-extraction/${job.id}`);
 }
 

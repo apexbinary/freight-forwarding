@@ -13,9 +13,9 @@ export default function QuotationsHomePage() {
             icon: "file-signature",
           },
           {
-            href: "/quotations/chargewise-report",
-            title: "All Quotations Chargewise",
-            description: "Quotations with charge lines broken out by charge type.",
+            href: "/quotations/reports",
+            title: "Reports - Quotation",
+            description: "All Quotations Chargewise.",
             icon: "bar-chart",
           },
           {
@@ -23,6 +23,12 @@ export default function QuotationsHomePage() {
             title: "Online Tariff Master",
             description: "Standing rate tariffs by branch, department, organization, and origin/destination.",
             icon: "file-signature",
+          },
+          {
+            href: "/quotations/vendor-quotation-analyzer",
+            title: "Vendor Quotation Analyzer (AI)",
+            description: "Compare multiple vendor quotes for a booking.",
+            icon: "scan",
           },
         ]}
       />
