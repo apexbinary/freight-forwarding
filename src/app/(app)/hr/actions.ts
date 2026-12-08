@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { requirePermission, PermissionDeniedError } from "@/lib/permissions";
-import type { LeaveStatus, LeaveType, Status } from "@/generated/prisma/client";
+import { Prisma, type EmployeeDocumentType, type BankAccountType, type LeaveStatus, type LeaveType, type Status } from "@/generated/prisma/client";
 
 function optionalString(formData: FormData, name: string) {
   const v = String(formData.get(name) ?? "").trim();
@@ -21,6 +24,22 @@ function optionalInt(formData: FormData, name: string) {
 function optionalDate(formData: FormData, name: string) {
   const v = String(formData.get(name) ?? "").trim();
   return v === "" ? null : new Date(v);
+}
+
+function optionalDecimal(formData: FormData, name: string) {
+  const v = String(formData.get(name) ?? "").trim();
+  return v === "" ? null : new Prisma.Decimal(v);
+}
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+async function saveEmployeeDocumentFile(employeeId: string, docId: string, file: File) {
+  const safeOriginalName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
+  const storedName = `${randomUUID()}-${safeOriginalName}`;
+  const dir = path.join(process.cwd(), "public", "uploads", "EmployeeDocument", employeeId, docId);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, storedName), Buffer.from(await file.arrayBuffer()));
+  return `/uploads/EmployeeDocument/${employeeId}/${docId}/${storedName}`;
 }
 
 function employeeData(formData: FormData) {
@@ -407,4 +426,172 @@ export async function markSalaryPaid(id: string) {
   });
 
   revalidatePath("/hr/payroll");
+}
+
+// Employee detail page's 6 child-record tabs (Education/Address/Documents/
+// Experience/Account/Bank) — field sets supplied by the user, each a real
+// one-to-many child table managed only from the employee detail page, same
+// split as Organization's Addresses/Contacts/Accounts tabs.
+
+export async function addEmployeeEducation(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  await prisma.employeeEducation.create({
+    data: {
+      employeeId,
+      course: optionalString(formData, "course"),
+      institute: optionalString(formData, "institute"),
+      passedOutYear: optionalInt(formData, "passedOutYear"),
+      completionStatus: optionalString(formData, "completionStatus"),
+      percentage: optionalDecimal(formData, "percentage"),
+      courseDescription: optionalString(formData, "courseDescription"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  revalidatePath(`/hr/employees/${employeeId}`);
+}
+
+export async function addEmployeeAddress(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  await prisma.employeeAddress.create({
+    data: {
+      employeeId,
+      buildingName: optionalString(formData, "buildingName"),
+      doorNo: optionalString(formData, "doorNo"),
+      street: optionalString(formData, "street"),
+      territoryArea: optionalString(formData, "territoryArea"),
+      city: optionalString(formData, "city"),
+      zoneState: optionalString(formData, "zoneState"),
+      zipPostal: optionalString(formData, "zipPostal"),
+      country: optionalString(formData, "country"),
+      mobile: optionalString(formData, "mobile"),
+      phone: optionalString(formData, "phone"),
+      latitude: optionalDecimal(formData, "latitude"),
+      longitude: optionalDecimal(formData, "longitude"),
+      email: optionalString(formData, "email"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  revalidatePath(`/hr/employees/${employeeId}`);
+}
+
+export async function addEmployeeDocument(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  const type = String(formData.get("type") ?? "") as EmployeeDocumentType;
+  if (!type) return;
+
+  const doc = await prisma.employeeDocument.create({
+    data: {
+      employeeId,
+      type,
+      code: optionalString(formData, "code"),
+      name: optionalString(formData, "name"),
+      documentNo: optionalString(formData, "documentNo"),
+      date: optionalDate(formData, "date"),
+      authorityName: optionalString(formData, "authorityName"),
+      placeOfIssue: optionalString(formData, "placeOfIssue"),
+      dateOfIssue: optionalDate(formData, "dateOfIssue"),
+      dateOfExpiry: optionalDate(formData, "dateOfExpiry"),
+      receivedDate: optionalDate(formData, "receivedDate"),
+      sentDate: optionalDate(formData, "sentDate"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  const imageFile = formData.get("imageUpload");
+  const documentFile = formData.get("documentUpload");
+  const update: { imageUrl?: string; documentUrl?: string } = {};
+  if (imageFile instanceof File && imageFile.size > 0 && imageFile.size <= MAX_UPLOAD_BYTES) {
+    update.imageUrl = await saveEmployeeDocumentFile(employeeId, doc.id, imageFile);
+  }
+  if (documentFile instanceof File && documentFile.size > 0 && documentFile.size <= MAX_UPLOAD_BYTES) {
+    update.documentUrl = await saveEmployeeDocumentFile(employeeId, doc.id, documentFile);
+  }
+  if (Object.keys(update).length > 0) {
+    await prisma.employeeDocument.update({ where: { id: doc.id }, data: update });
+  }
+
+  revalidatePath(`/hr/employees/${employeeId}`);
+}
+
+export async function addEmployeeExperience(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  await prisma.employeeExperience.create({
+    data: {
+      employeeId,
+      companyName: optionalString(formData, "companyName"),
+      designation: optionalString(formData, "designation"),
+      department: optionalString(formData, "department"),
+      fromDate: optionalDate(formData, "fromDate"),
+      toDate: optionalDate(formData, "toDate"),
+      natureOfJob: optionalString(formData, "natureOfJob"),
+      reasonForRelieving: optionalString(formData, "reasonForRelieving"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  revalidatePath(`/hr/employees/${employeeId}`);
+}
+
+export async function addEmployeeAccount(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  await prisma.employeeAccount.create({
+    data: {
+      employeeId,
+      coaCode: optionalString(formData, "coaCode"),
+      currencyId: optionalString(formData, "currencyId"),
+      remarks: optionalString(formData, "remarks"),
+      status: (String(formData.get("status") ?? "ACTIVE") as Status),
+      createdById: session.userId,
+      updatedById: session.userId,
+    },
+  });
+
+  revalidatePath(`/hr/employees/${employeeId}`);
+}
+
+export async function addEmployeeBank(employeeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  requirePermission(session, "HR", "edit");
+
+  await prisma.employeeBank.create({
+    data: {
+      employeeId,
+      bankName: optionalString(formData, "bankName"),
+      bankBranch: optionalString(formData, "bankBranch"),
+      address1: optionalString(formData, "address1"),
+      address2: optionalString(formData, "address2"),
+      chequeAccountHolderName: optionalString(formData, "chequeAccountHolderName"),
+      accountHolderFullName: optionalString(formData, "accountHolderFullName"),
+      accountNo: optionalString(formData, "accountNo"),
+      accountType: (optionalString(formData, "accountType") as BankAccountType | null) ?? undefined,
+      virtualAccount: formData.get("virtualAccount") === "true",
+      currencyId: optionalString(formData, "currencyId"),
+      swiftCode: optionalString(formData, "swiftCode"),
+      ifscCode: optionalString(formData, "ifscCode"),
+      ibanCode: optionalString(formData, "ibanCode"),
+      country: optionalString(formData, "country"),
+      status: (String(formData.get("status") ?? "ACTIVE") as Status),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  revalidatePath(`/hr/employees/${employeeId}`);
 }

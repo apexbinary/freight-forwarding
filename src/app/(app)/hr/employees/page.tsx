@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
@@ -34,7 +35,11 @@ export default async function EmployeesPage() {
     search: [e.employeeCode, e.name, e.displayName, e.designation, e.department].filter(Boolean).join(" "),
     cells: {
       branch: e.branch?.name ?? "—",
-      name: e.name,
+      name: (
+        <Link href={`/hr/employees/${e.id}`} className="text-accent hover:underline">
+          {e.name}
+        </Link>
+      ),
       code: e.employeeCode,
       type: e.employeeType ?? "—",
       designation: e.designation ?? "—",

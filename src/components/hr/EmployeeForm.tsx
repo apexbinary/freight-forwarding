@@ -51,23 +51,13 @@ type Values = {
   monthlySalary?: string | null;
 };
 
-const TABS = [
-  "Personal Details",
-  "Leave Details",
-  "Employee Details",
-  "Education Details",
-  "Address",
-  "Documents",
-  "Work Experience",
-  "Account Details",
-  "Bank",
-  "Salary",
-] as const;
+const TABS = ["Personal Details", "Leave Details", "Employee Details", "Salary"] as const;
 
-// 04-reference-field-inventory.md H1 — these 6 tabs were empty grids in
-// the reference app with no column list given, so nothing is built for
-// them here rather than inventing a shape.
-const UNCONFIRMED_TABS = new Set(["Education Details", "Address", "Documents", "Work Experience", "Account Details"]);
+// Education Details/Address/Documents/Work Experience/Account Details/Bank
+// moved to the employee detail page (/hr/employees/[id]) as real one-to-many
+// child-record tabs — they need their own add-forms per row, which doesn't
+// fit inside this single flat create/edit modal. Same split as Organization's
+// Addresses/Contacts/Accounts tabs living only on its detail page.
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
@@ -281,15 +271,6 @@ export function EmployeeForm({
           yet — it would need Employee linked to a User/UserModuleAccess row, a bigger change than this pass covers.
         </p>
       </div>
-
-      {Array.from(UNCONFIRMED_TABS).map((tab) => (
-        <div key={tab} hidden={activeTab !== tab}>
-          <p className="text-sm text-text-faint">
-            Not yet available — the reference app&apos;s grid for this tab was empty with no column list to confirm
-            (04-reference-field-inventory.md, Employee Master H1).
-          </p>
-        </div>
-      ))}
 
       <div hidden={activeTab !== "Salary"}>
         <p className="text-sm text-text-faint">
