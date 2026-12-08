@@ -5,6 +5,8 @@ import { SearchableTable, type SearchableRow } from "@/components/common/Searcha
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import type { Department, EnquiryStatus, Prisma } from "@/generated/prisma/client";
+import { EnquiryWizardModal } from "@/components/bookings/EnquiryWizardModal";
+import { createEnquiryWizard } from "../../bookings/actions";
 
 // Live-verified against fresacloud.com's Enquiry Sheet (2026-12-07) —
 // supersedes the earlier narrower pass. Date Range is a field selector
@@ -84,15 +86,33 @@ export default async function EnquiriesListPage({
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
 
-  const [branches, clients, locations, users] = await Promise.all([
+  const [branches, clients, allOrganizations, locations, users, containerTypes, vessels, voyages, chargeMasters, currencies] = await Promise.all([
     prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
     prisma.organization.findMany({
       where: { companyId: session.companyId, categories: { some: { category: "CLIENT" } } },
       orderBy: { name: "asc" },
     }),
+    prisma.organization.findMany({
+      where: { companyId: session.companyId },
+      include: { addresses: true },
+      orderBy: { name: "asc" },
+    }),
     prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
     prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
+    prisma.containerType.findMany({ orderBy: { isoCode: "asc" } }),
+    prisma.vessel.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.voyage.findMany({ include: { vessel: true }, orderBy: { voyageNo: "asc" } }),
+    prisma.chargeMaster.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.currency.findMany({ orderBy: { code: "asc" } }),
   ]);
+
+  const organizationAddresses: Record<string, { value: string; label: string }[]> = {};
+  for (const org of allOrganizations) {
+    organizationAddresses[org.id] = org.addresses.map((a) => ({
+      value: a.id,
+      label: [a.type, a.line1].filter(Boolean).join(" / ") || a.type,
+    }));
+  }
 
   const statusCondition: Prisma.BookingWhereInput =
     status === "BOOKING_NOT_CREATED"
@@ -222,12 +242,19 @@ export default async function EnquiriesListPage({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-semibold text-text">Enquiry Sheet</h1>
-        <Link
-          href="/customer-service/enquiries/new"
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
-        >
-          Create
-        </Link>
+        <EnquiryWizardModal
+          action={createEnquiryWizard}
+          branches={branches.map((b) => ({ value: b.id, label: b.name }))}
+          organizations={allOrganizations.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          organizationAddresses={organizationAddresses}
+          locations={locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))}
+          users={users.map((u) => ({ value: u.id, label: u.displayName }))}
+          containerTypes={containerTypes.map((c) => ({ value: c.id, label: `${c.isoCode} — ${c.name}` }))}
+          vessels={vessels.map((v) => ({ value: v.id, label: v.name }))}
+          voyages={voyages.map((v) => ({ value: v.id, label: `${v.vessel.name} / ${v.voyageNo}` }))}
+          chargeMasters={chargeMasters.map((c) => ({ value: c.id, label: c.name }))}
+          currencies={currencies.map((c) => ({ value: c.id, label: c.code }))}
+        />
       </div>
 
       <FilterPanel

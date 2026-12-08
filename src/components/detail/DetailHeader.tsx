@@ -1,16 +1,17 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export function DetailHeader({
   title,
   subtitle,
   backHref,
-  editHref,
+  editSlot,
   status,
 }: {
   title: string;
   subtitle?: string;
   backHref: string;
-  editHref?: string;
+  editSlot?: ReactNode;
   status?: string;
 }) {
   const statusColor =
@@ -27,14 +28,7 @@ export function DetailHeader({
       </div>
       <div className="flex items-center gap-3">
         {status && <span className={`text-sm font-medium ${statusColor}`}>{status}</span>}
-        {editHref && (
-          <Link
-            href={editHref}
-            className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
-          >
-            Edit
-          </Link>
-        )}
+        {editSlot}
       </div>
     </div>
   );

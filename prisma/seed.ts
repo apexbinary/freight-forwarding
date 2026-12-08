@@ -224,6 +224,8 @@ async function main() {
     { code: "AGENT120", name: "Agent EDI File 120", country: null },
     { code: "AGENT130", name: "Agent EDI File 130", country: null },
     { code: "IAL_INDIA", name: "CCTL IAL EDI - India", country: "India" },
+    { code: "CCN_FWB_FHL", name: "CCN FWB/FHL EDI", country: "Singapore" },
+    { code: "CGM", name: "CGM EDI", country: null },
   ];
   await Promise.all(
     ediFormats.map((f) =>

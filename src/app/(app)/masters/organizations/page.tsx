@@ -6,6 +6,8 @@ import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPane
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import type { OrgCategory, Prisma, Status } from "@/generated/prisma/client";
 import { ORG_CATEGORIES } from "@/lib/masters/orgCategories";
+import { OrganizationFormModal } from "@/components/masters/OrganizationFormModal";
+import { createOrganization } from "./actions";
 
 export default async function OrganizationsListPage({
   searchParams,
@@ -31,6 +33,12 @@ export default async function OrganizationsListPage({
     orderBy: { name: "asc" },
   });
 
+  const [branches, organizationGroups, ports] = await Promise.all([
+    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.organizationGroup.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { code: "asc" } }),
+  ]);
+
   const fields: FilterFieldDef[] = [
     {
       type: "select",
@@ -50,12 +58,15 @@ export default async function OrganizationsListPage({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-semibold text-text">Organizations</h1>
-        <Link
-          href="/masters/organizations/new"
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
-        >
-          Create
-        </Link>
+        <OrganizationFormModal
+          mode="create"
+          action={createOrganization}
+          triggerLabel="Create"
+          triggerClassName="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
+          branches={branches.map((b) => ({ value: b.id, label: b.name }))}
+          organizationGroups={organizationGroups.map((g) => ({ value: g.id, label: g.name }))}
+          ports={ports.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))}
+        />
       </div>
 
       <FilterPanel showDateRange={false} fields={fields} values={{ category, status }} />

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import type { ActivityType, OperationalStatus } from "@/generated/prisma/client";
+import type { ActivityType, ContainerMovementCode, OperationalStatus } from "@/generated/prisma/client";
 
 export async function addContainerActivity(containerId: string, formData: FormData) {
   const session = await getSession();
@@ -33,6 +33,37 @@ export async function addContainerActivity(containerId: string, formData: FormDa
   });
 
   revalidatePath(`/operations/containers/${containerId}`);
+}
+
+export async function addContainerMovement(containerId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const pickupCode = String(formData.get("pickupCode") ?? "") as ContainerMovementCode;
+  const deliveryCode = String(formData.get("deliveryCode") ?? "") as ContainerMovementCode;
+  const movementDateRaw = String(formData.get("movementDate") ?? "");
+  if (!pickupCode || !deliveryCode || !movementDateRaw) return;
+
+  const movement = await prisma.containerMovement.create({
+    data: {
+      bookingContainerId: containerId,
+      pickupCode,
+      deliveryCode,
+      movementDate: new Date(movementDateRaw),
+      remarks: String(formData.get("remarks") ?? "") || null,
+    },
+  });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "ContainerMovement",
+    entityId: movement.id,
+    action: "CREATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath(`/operations/containers/${containerId}`);
+  revalidatePath("/operations/container-movement");
 }
 
 export async function updateOperationalStatus(bookingId: string, formData: FormData) {

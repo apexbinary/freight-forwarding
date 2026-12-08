@@ -4,10 +4,12 @@ import { getSession } from "@/lib/auth";
 import { DetailHeader } from "@/components/detail/DetailHeader";
 import { TabStrip } from "@/components/detail/TabStrip";
 import { RecordSidebar } from "@/components/RecordSidebar";
+import { OrganizationFormModal } from "@/components/masters/OrganizationFormModal";
 import {
   addOrganizationAddress,
   addOrganizationContact,
   addOrganizationAccount,
+  updateOrganization,
 } from "../actions";
 
 export default async function OrganizationDetailPage({
@@ -32,8 +34,14 @@ export default async function OrganizationDetailPage({
   });
   if (!org) notFound();
 
-  const currencies = await prisma.currency.findMany({ orderBy: { code: "asc" } });
+  const [currencies, branches, organizationGroups, ports] = await Promise.all([
+    prisma.currency.findMany({ orderBy: { code: "asc" } }),
+    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.organizationGroup.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+    prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { code: "asc" } }),
+  ]);
 
+  const boundUpdateOrganization = updateOrganization.bind(null, org.id);
   const boundAddAddress = addOrganizationAddress.bind(null, org.id);
   const boundAddContact = addOrganizationContact.bind(null, org.id);
   const boundAddAccount = addOrganizationAccount.bind(null, org.id);
@@ -150,7 +158,48 @@ export default async function OrganizationDetailPage({
         title={`${org.name} (${org.code})`}
         subtitle={[org.city?.name, org.country?.name].filter(Boolean).join(", ")}
         backHref="/masters/organizations"
-        editHref={`/masters/organizations/${org.id}/edit`}
+        editSlot={
+          <OrganizationFormModal
+            mode="edit"
+            action={boundUpdateOrganization}
+            triggerLabel="Edit"
+            triggerClassName="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
+            editingCode
+            branches={branches.map((b) => ({ value: b.id, label: b.name }))}
+            organizationGroups={organizationGroups.map((g) => ({ value: g.id, label: g.name }))}
+            ports={ports.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))}
+            initialValues={{
+              code: org.code,
+              name: org.name,
+              primaryType: org.primaryType,
+              website: org.website,
+              phone: org.phone,
+              email: org.email,
+              gstin: org.gstin,
+              status: org.status,
+              categories: org.categories.map((c) => c.category),
+
+              branchId: org.branchId,
+              organizationGroupId: org.organizationGroupId,
+              portId: org.portId,
+              logoUrl: org.logoUrl,
+              vendorCode: org.vendorCode,
+              nameLocal: org.nameLocal,
+              airlineNumber: org.airlineNumber,
+              trackingLink: org.trackingLink,
+              blacklistedDate: org.blacklistedDate?.toISOString().slice(0, 10),
+              blacklistedReason: org.blacklistedReason,
+              isSpecialZone: org.isSpecialZone,
+              isTaxExempted: org.isTaxExempted,
+              taxRecipientType: org.taxRecipientType,
+              taxpayerType: org.taxpayerType,
+              isKycRequired: org.isKycRequired,
+              kycCompletedDate: org.kycCompletedDate?.toISOString().slice(0, 10),
+              kycValidUpto: org.kycValidUpto?.toISOString().slice(0, 10),
+              remarks: org.remarks,
+            }}
+          />
+        }
         status={org.status}
       />
       <div className="flex flex-col gap-6 lg:flex-row">

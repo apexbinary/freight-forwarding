@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition, type ReactNode } from "react";
 import type { ColumnDef, FieldDef } from "@/lib/masters/registry";
 import type { MasterRow } from "@/lib/masters/data";
 import type { MutateResult } from "@/lib/masters/mutate";
+import { Modal } from "@/components/common/Modal";
 
 type Props = {
   label: string;
@@ -164,80 +165,74 @@ export function MasterListClient({
       </div>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-lg border border-border bg-bg-1">
-            <h2 className="px-6 pt-6 text-base font-semibold text-text">
-              {editingId ? `Edit ${label}` : `Create ${label}`}
-            </h2>
-            <form
-              action={handleSubmit}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <div className="flex-1 overflow-y-auto px-6 py-4">
-                <div className="flex flex-col gap-3">
-                  {fields.map((field) => (
-                    <div key={field.name} className="flex flex-col gap-1">
-                      <label className="text-xs text-text-dim">
-                        {field.label}
-                        {field.required && " *"}
-                      </label>
-                      {field.type === "select" ? (
-                        <select
-                          name={field.name}
-                          required={field.required}
-                          defaultValue={(currentValues[field.name] as string) ?? ""}
-                        >
-                          <option value="" disabled>
-                            Select…
-                          </option>
-                          {field.options?.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : field.type === "checkbox" ? (
-                        <input
-                          type="checkbox"
-                          name={field.name}
-                          defaultChecked={Boolean(currentValues[field.name])}
-                          className="h-4 w-4"
-                        />
-                      ) : (
-                        <input
-                          type={field.type === "date" ? "date" : field.type === "number" || field.type === "decimal" ? "number" : "text"}
-                          step={field.type === "decimal" ? "0.01" : undefined}
-                          name={field.name}
-                          required={field.required}
-                          defaultValue={(currentValues[field.name] as string) ?? ""}
-                        />
-                      )}
-                    </div>
-                  ))}
-
-                  {error && <p className="text-sm text-danger">{error}</p>}
-                </div>
+        <Modal
+          title={editingId ? `Edit ${label}` : `Create ${label}`}
+          onClose={closeModal}
+          maxWidthClassName="max-w-4xl"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="rounded-md border border-border px-3 py-1.5 text-sm text-text-dim hover:text-text"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="master-form"
+                disabled={pending}
+                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60"
+              >
+                {pending ? "Saving…" : "Save"}
+              </button>
+            </>
+          }
+        >
+          <form id="master-form" action={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {fields.map((field) => (
+              <div key={field.name} className="flex flex-col gap-1">
+                <label className="text-xs text-text-dim">
+                  {field.label}
+                  {field.required && " *"}
+                </label>
+                {field.type === "select" ? (
+                  <select
+                    name={field.name}
+                    required={field.required}
+                    defaultValue={(currentValues[field.name] as string) ?? ""}
+                  >
+                    <option value="" disabled>
+                      Select…
+                    </option>
+                    {field.options?.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : field.type === "checkbox" ? (
+                  <input
+                    type="checkbox"
+                    name={field.name}
+                    defaultChecked={Boolean(currentValues[field.name])}
+                    className="h-4 w-4"
+                  />
+                ) : (
+                  <input
+                    type={field.type === "date" ? "date" : field.type === "number" || field.type === "decimal" ? "number" : "text"}
+                    step={field.type === "decimal" ? "0.01" : undefined}
+                    name={field.name}
+                    required={field.required}
+                    defaultValue={(currentValues[field.name] as string) ?? ""}
+                  />
+                )}
               </div>
+            ))}
 
-              <div className="flex justify-end gap-2 border-t border-border-soft px-6 py-4">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="rounded-md border border-border px-3 py-1.5 text-sm text-text-dim hover:text-text"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60"
-                >
-                  {pending ? "Saving…" : "Save"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            {error && <p className="col-span-full text-sm text-danger">{error}</p>}
+          </form>
+        </Modal>
       )}
     </div>
   );

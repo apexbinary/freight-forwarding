@@ -18,6 +18,7 @@ import {
   generateEdi,
 } from "../actions";
 import { updateOperationalStatus } from "../../operations/actions";
+import { applyChargeTemplateToBooking } from "../../documentation/actions";
 import { OPERATIONAL_STATUS_OPTIONS } from "@/lib/operations/operationalStatus";
 
 export default async function BookingDetailPage({
@@ -51,7 +52,7 @@ export default async function BookingDetailPage({
   });
   if (!booking) notFound();
 
-  const [organizations, locations, vessels, voyages, containerTypes, commodities, chargeMasters, currencies, eligibleShipments, ediFormats] =
+  const [organizations, locations, vessels, voyages, containerTypes, commodities, chargeMasters, currencies, eligibleShipments, ediFormats, chargeTemplates] =
     await Promise.all([
       prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
       prisma.location.findMany({ orderBy: { code: "asc" } }),
@@ -73,6 +74,7 @@ export default async function BookingDetailPage({
           })
         : Promise.resolve([]),
       prisma.ediFormat.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { code: "asc" } }),
+      prisma.chargeTemplate.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
     ]);
 
   const boundUpdateHeader = updateBookingHeader.bind(null, booking.id);
@@ -87,6 +89,7 @@ export default async function BookingDetailPage({
   const boundDetachShipment = detachShipment.bind(null, booking.id);
   const boundGenerateProrate = generateProrate.bind(null, booking.id);
   const boundGenerateEdi = generateEdi.bind(null, booking.id);
+  const boundApplyChargeTemplate = applyChargeTemplateToBooking.bind(null, booking.id);
 
   const title = booking.jobNo ?? booking.shipmentNo ?? booking.enquiryNo;
   const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
@@ -346,11 +349,29 @@ export default async function BookingDetailPage({
         </button>
       </form>
 
+      {chargeTemplates.length > 0 && (
+        <form action={boundApplyChargeTemplate} className="mb-4 flex max-w-xl gap-2">
+          <select name="chargeTemplateId" required defaultValue="">
+            <option value="" disabled>
+              Apply charge template…
+            </option>
+            {chargeTemplates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2">
+            Apply Template
+          </button>
+        </form>
+      )}
+
       <div className="mb-3 flex gap-3 text-sm">
-        <Link href={`/accounts/vouchers/sales-invoice/new?bookingId=${booking.id}`} className="text-accent hover:underline">
+        <Link href={`/accounts/vouchers/sales-invoice?bookingId=${booking.id}`} className="text-accent hover:underline">
           Create Sales Invoice
         </Link>
-        <Link href={`/accounts/vouchers/purchase-invoice/new?bookingId=${booking.id}`} className="text-accent hover:underline">
+        <Link href={`/accounts/vouchers/purchase-invoice?bookingId=${booking.id}`} className="text-accent hover:underline">
           Create Purchase Invoice
         </Link>
         {booking.jobNo && booking.childShipments.length > 0 && (

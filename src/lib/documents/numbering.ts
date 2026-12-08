@@ -38,3 +38,8 @@ export async function nextVoucherNo(companyId: string, jtmCode: JtmCode) {
   const count = await prisma.voucher.count({ where: { companyId, jtmCode } });
   return format(VOUCHER_PREFIX[jtmCode], count);
 }
+
+export async function nextPaymentRequestNo(companyId: string) {
+  const count = await prisma.paymentRequest.count({ where: { companyId } });
+  return format("PRQ", count);
+}

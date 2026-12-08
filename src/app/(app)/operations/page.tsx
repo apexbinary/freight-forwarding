@@ -7,30 +7,6 @@ export default function OperationsHomePage() {
       <ModuleCards
         items={[
           {
-            href: "/operations/containers",
-            title: "Container Operations",
-            description: "Loading / unloading / receipt / delivery / carting",
-            icon: "container",
-          },
-          {
-            href: "/operations/track-trace",
-            title: "Track-Trace",
-            description: "Search by Job/Shipment/Container No.",
-            icon: "radar",
-          },
-          {
-            href: "/operations/dashboard",
-            title: "Operation Dashboard",
-            description: "Open Job Status: KPI status per job.",
-            icon: "bar-chart",
-          },
-          {
-            href: "/operations/dashboard-job-status-wise",
-            title: "Operations Dashboard Based on Job Status Wise",
-            description: "Job counts by Job Status, as cards.",
-            icon: "bar-chart",
-          },
-          {
             href: "/operations/carting",
             title: "Carting",
             description: "Cargo/container movements by truck to and from the port or CFS.",
@@ -49,10 +25,34 @@ export default function OperationsHomePage() {
             icon: "bar-chart",
           },
           {
+            href: "/operations/containers",
+            title: "Container Operations",
+            description: "Loading / unloading / receipt / delivery / carting",
+            icon: "container",
+          },
+          {
             href: "/operations/daily-collection-cfs",
             title: "Daily collection report - CFS",
             description: "Today's container activity at each CFS/terminal.",
             icon: "warehouse",
+          },
+          {
+            href: "/operations/container-movement",
+            title: "Export Container Movement",
+            description: "Drayage leg per container: Pickup Code to Delivery Code.",
+            icon: "map",
+          },
+          {
+            href: "/operations/dashboard",
+            title: "Operation Dashboard",
+            description: "Open Job Status: KPI status per job.",
+            icon: "bar-chart",
+          },
+          {
+            href: "/operations/dashboard-job-status-wise",
+            title: "Operations Dashboard Based on Job Status Wise",
+            description: "Job counts by Job Status, as cards.",
+            icon: "bar-chart",
           },
           {
             href: "/operations/outstanding-cargo",
@@ -77,6 +77,12 @@ export default function OperationsHomePage() {
             title: "Sector/POD Wise Carting Report",
             description: "Carting activity counts grouped by Port of Discharge.",
             icon: "map",
+          },
+          {
+            href: "/operations/track-trace",
+            title: "Track-Trace",
+            description: "Search by Job/Shipment/Container No.",
+            icon: "radar",
           },
         ]}
       />

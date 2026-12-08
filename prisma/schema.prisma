@@ -57,6 +57,8 @@ model Company {
   rateCharges        RateCharge[]
   salesBudgets       SalesBudget[]
   onlineTariffs      OnlineTariff[]
+  chargeTemplates    ChargeTemplate[]
+  paymentRequests    PaymentRequest[]
 }
 
 model Branch {
@@ -79,6 +81,8 @@ model Branch {
   leaveRequests    LeaveRequest[]
   onlineTariffs    OnlineTariff[]
   vouchersAsControllingBranch Voucher[] @relation("VoucherControllingBranch")
+  chargeTemplates  ChargeTemplate[]
+  paymentRequests  PaymentRequest[]
 
   @@unique([companyId, code])
 }
@@ -187,6 +191,7 @@ model User {
   salesBudgetsAsSalesman       SalesBudget[]      @relation("SalesBudgetSalesman")
   salesBudgetsCreated          SalesBudget[]      @relation("SalesBudgetCreatedBy")
   quotationsCreated            Quotation[]        @relation("QuotationCreatedBy")
+  paymentRequestsCreated       PaymentRequest[]
 
   @@unique([companyId, username])
 }
@@ -486,6 +491,8 @@ model Currency {
   countriesAsAwbCurrency   Country[]             @relation("CountryAwbCurrency")
   countriesAsLocalCurrency Country[]             @relation("CountryLocalCurrency")
   salaryPayments           SalaryPayment[]
+  chargeTemplateLines      ChargeTemplateLine[]
+  paymentRequests          PaymentRequest[]
 }
 
 model ContainerType {
@@ -517,6 +524,7 @@ model ContainerType {
 
   bookingContainers BookingContainer[]
   rateBasisEntries  RateBasis[]
+  plannedInBookings Booking[]
 }
 
 model Zone {
@@ -672,6 +680,8 @@ model Organization {
   salesBudgetsAsCarrier   SalesBudget[]    @relation("SalesBudgetCarrier")
   clauseMastersAsCarrier  ClauseMaster[]
   onlineTariffs           OnlineTariff[]
+  chargeTemplates         ChargeTemplate[]
+  paymentRequests         PaymentRequest[]
 
   @@unique([companyId, code])
 }
@@ -737,6 +747,7 @@ model OrganizationAddress {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   country      Country?     @relation(fields: [countryId], references: [id])
   city         City?        @relation(fields: [cityId], references: [id])
+  bookingsUsingAsClientAddress Booking[]
 }
 
 model OrganizationContact {
@@ -845,8 +856,43 @@ model ChargeMaster {
 
   bookingCharges BookingCharge[]
   rateCharges    RateCharge[]
+  templateLines  ChargeTemplateLine[]
 
   @@unique([companyId, code])
+}
+
+// Documentation "Charge Template List" (04 D7) — a predefined set of charge
+// lines a user can apply to a booking in one action, confirmed as a 4th
+// rate-card variant alongside Online Tariff/Rate Charges/Organization
+// Standard Charges. Scope cut: this clone only builds the template CRUD +
+// a manual "Apply to Booking" action, not automatic pull-in during
+// Enquiry/Shipment/Job/Quote generation everywhere those exist.
+model ChargeTemplate {
+  id           String  @id @default(cuid())
+  companyId    String
+  branchId     String?
+  name         String
+  clientOrgId  String?
+  status       Status  @default(ACTIVE)
+
+  company   Company       @relation(fields: [companyId], references: [id])
+  branch    Branch?       @relation(fields: [branchId], references: [id])
+  clientOrg Organization? @relation(fields: [clientOrgId], references: [id])
+  lines     ChargeTemplateLine[]
+}
+
+model ChargeTemplateLine {
+  id             String  @id @default(cuid())
+  chargeTemplateId String
+  chargeMasterId String
+  currencyId     String
+  qty            Decimal @default(1) @db.Decimal(12, 2)
+  saleRate       Decimal @default(0) @db.Decimal(14, 2)
+  costRate       Decimal @default(0) @db.Decimal(14, 2)
+
+  chargeTemplate ChargeTemplate @relation(fields: [chargeTemplateId], references: [id], onDelete: Cascade)
+  chargeMaster   ChargeMaster   @relation(fields: [chargeMasterId], references: [id])
+  currency       Currency       @relation(fields: [currencyId], references: [id])
 }
 
 model Vessel {
@@ -1075,6 +1121,27 @@ model Booking {
   parentBookingId String?
   remarks         String?
 
+  // Added 2026-12-08 for the Create Enquiry wizard's confirmed "Port
+  // Details" and "Planned Container / Consignment" steps
+  // (04-reference-field-inventory.md, Enquiry Sheet section) — these have
+  // no existing home on Booking/BookingContainer, since at Enquiry stage
+  // there's no real container yet, only a planned/aggregate cargo summary.
+  clientAddressId      String?
+  flightNo             String?
+  flightName           String?
+  networkName          String?
+  plannedPcs           Int?
+  grossWeight          Decimal? @db.Decimal(12, 2)
+  grossWeightUnit      String?  @default("KGS")
+  volumeWeight         Decimal? @db.Decimal(12, 2)
+  volumeWeightUnit     String?  @default("CBM")
+  volume               Decimal? @db.Decimal(12, 3)
+  chargeableUnit       String?
+  plannedNoOfContainers Int?
+  plannedContainerTypeId String?
+  hsCode               String?
+  commodityDescription String?
+
   // Not in the original model; added for the Sales module's "Sales Person"
   // filter/column (04-reference-field-inventory.md, Shipment List - Sales
   // and the Reports - Sales salesperson filters). Nullable, no default
@@ -1126,6 +1193,18 @@ model Booking {
   // Number" side by side) — not the same field under two labels.
   boeNo String?
 
+  // Added 2026-12-08 for BOE Dashboard's confirmed "BOE Type" filter (04 D2,
+  // ~60 customs declaration types) — free text rather than an enum since the
+  // real list is country-specific and open-ended.
+  boeType String?
+
+  // Added 2026-12-08 for Update DO - Closed Job (04 D16) — distinct from the
+  // existing doDate below (that one backs the Management Dashboard's "Open
+  // Job Status" grid); these two are the DO No./DO Status the closed-job
+  // screen itself edits.
+  doNo     String?
+  doStatus String?
+
   // Added for Operation Dashboard (04 O10, "Open Job Status" grid) — a
   // per-job KPI concept with no existing home; distinct from the job
   // lifecycle's operationalStatus/jobStatus fields.
@@ -1162,6 +1241,8 @@ model Booking {
   placeOfDelivery    Location?     @relation("BookingPlaceOfDelivery", fields: [placeOfDeliveryId], references: [id])
   vessel             Vessel?       @relation(fields: [vesselId], references: [id])
   voyage             Voyage?       @relation(fields: [voyageId], references: [id])
+  clientAddress          OrganizationAddress? @relation(fields: [clientAddressId], references: [id])
+  plannedContainerType   ContainerType?       @relation(fields: [plannedContainerTypeId], references: [id])
 
   parentBooking  Booking?  @relation("JobConsolidation", fields: [parentBookingId], references: [id])
   childShipments Booking[] @relation("JobConsolidation")
@@ -1173,6 +1254,8 @@ model Booking {
   ediExports       EdiExport[]
   aiExtractionJobs AiExtractionJob[]
   vouchers         Voucher[]
+  paymentRequests  PaymentRequest[]
+  truckPositions   TruckPosition[]
 
   @@unique([companyId, enquiryNo])
 }
@@ -1211,6 +1294,7 @@ model BookingContainer {
   containerType ContainerType?      @relation(fields: [containerTypeId], references: [id])
   commodity     Commodity?          @relation(fields: [commodityId], references: [id])
   activities    ContainerActivity[]
+  movements     ContainerMovement[]
   ediData       ContainerEdiData?
 }
 
@@ -1395,6 +1479,44 @@ model ContainerActivity {
   bookingContainer BookingContainer @relation(fields: [bookingContainerId], references: [id], onDelete: Cascade)
 }
 
+enum ContainerMovementCode {
+  EMPTY_DEPOT
+  DELIVERY_LOCATION
+  YARD
+  CONTAINER_TERMINAL
+}
+
+// Export Container Movement (04-reference-field-inventory.md O7,
+// EXPORT_CONTAINER_MOVEMENT) — a drayage/trucking leg between a Pickup Code
+// and Delivery Code (confirmed live: MT Empty Depot / CU Delivery Location /
+// YD Yard / CT Container Terminal), distinct from ContainerActivity's
+// cargo-level receipt/loading/unloading/delivery events above.
+model ContainerMovement {
+  id                 String                @id @default(cuid())
+  bookingContainerId String
+  pickupCode         ContainerMovementCode
+  deliveryCode       ContainerMovementCode
+  movementDate       DateTime              @default(now())
+  remarks            String?
+  createdAt          DateTime              @default(now())
+
+  bookingContainer BookingContainer @relation(fields: [bookingContainerId], references: [id], onDelete: Cascade)
+}
+
+// Documentation "Truck Position Upload" (04 D15) — a paste-box bulk upload
+// of truck location pings per job, same two-input-style convention as the
+// other bulk-upload screens already built.
+model TruckPosition {
+  id          String   @id @default(cuid())
+  bookingId   String
+  truckNo     String
+  position    String
+  recordedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
 model BookingCharge {
   id             String  @id @default(cuid())
   bookingId      String
@@ -1408,6 +1530,11 @@ model BookingCharge {
   costVoucherId  String?
   prorated       Boolean @default(false)
   proratedFromId String?
+
+  // Added 2026-12-08 for Container Transport Upload (04 D9) — the real
+  // app's paste-upload carries driver name/container no, and this is the
+  // only existing field with room to hold free-text context per charge line.
+  remarks String?
 
   booking        Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   chargeMaster   ChargeMaster    @relation(fields: [chargeMasterId], references: [id])
@@ -1503,8 +1630,45 @@ model Voucher {
   allocationsMade     VoucherAllocation[] @relation("AllocationPaymentVoucher")
   allocationsReceived VoucherAllocation[] @relation("AllocationInvoiceVoucher")
   glEntries           GLEntry[]
+  paymentRequests     PaymentRequest[]
 
   @@unique([companyId, voucherNo])
+}
+
+enum PaymentRequestStatus {
+  WAITING_APPROVAL
+  VOUCHER_GENERATED
+  VOUCHER_NOT_GENERATED
+}
+
+// Documentation "Payment Request Monitor" (04 D14) — a pure approval queue
+// (requests raised elsewhere, per the original analysis notes); approving
+// one generates a real PAYMENT_VOUCHER Voucher row via the existing simple-
+// voucher data shape rather than reimplementing voucher creation.
+model PaymentRequest {
+  id          String               @id @default(cuid())
+  companyId   String
+  branchId    String
+  orgId       String
+  bookingId   String?
+  requestNo   String
+  status      PaymentRequestStatus @default(WAITING_APPROVAL)
+  amount      Decimal              @db.Decimal(14, 2)
+  currencyId  String
+  narration   String?
+  voucherId   String?
+  createdById String?
+  createdAt   DateTime             @default(now())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  org       Organization @relation(fields: [orgId], references: [id])
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  currency  Currency @relation(fields: [currencyId], references: [id])
+  voucher   Voucher? @relation(fields: [voucherId], references: [id])
+  createdBy User?    @relation(fields: [createdById], references: [id])
+
+  @@unique([companyId, requestNo])
 }
 
 // Open-item matching: a Receipt/Payment voucher's amount allocated against

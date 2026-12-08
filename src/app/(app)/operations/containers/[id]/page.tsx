@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { addContainerActivity, updateContainerEdiData } from "../../actions";
+import { addContainerActivity, addContainerMovement, updateContainerEdiData } from "../../actions";
 
 const ACTIVITY_TYPES = [
   "EXPORT_CARGO_RECEIPT",
@@ -10,6 +10,13 @@ const ACTIVITY_TYPES = [
   "EXPORT_CONTAINER_LOADING",
   "IMPORT_CONTAINER_UNLOADING",
   "CARTING",
+] as const;
+
+const MOVEMENT_CODES = [
+  { value: "EMPTY_DEPOT", label: "MT - Empty Depot" },
+  { value: "DELIVERY_LOCATION", label: "CU - Delivery Location" },
+  { value: "YARD", label: "YD - Yard" },
+  { value: "CONTAINER_TERMINAL", label: "CT - Container Terminal" },
 ] as const;
 
 export default async function ContainerDetailPage({
@@ -28,13 +35,16 @@ export default async function ContainerDetailPage({
       containerType: true,
       commodity: true,
       activities: { orderBy: { activityDate: "desc" } },
+      movements: { orderBy: { movementDate: "desc" } },
       ediData: true,
     },
   });
   if (!container) notFound();
 
   const boundAddActivity = addContainerActivity.bind(null, container.id);
+  const boundAddMovement = addContainerMovement.bind(null, container.id);
   const boundUpdateEdiData = updateContainerEdiData.bind(null, container.id);
+  const movementCodeLabel = (code: string) => MOVEMENT_CODES.find((m) => m.value === code)?.label ?? code;
   const edi = container.ediData;
   const fmtDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
 
@@ -102,6 +112,50 @@ export default async function ContainerDetailPage({
           <li key={a.id} className="rounded-md border border-border-soft bg-bg-1 p-2 text-text">
             <span className="text-text-faint">[{a.activityDate.toLocaleDateString()}]</span>{" "}
             {a.activityType.replaceAll("_", " ")} {a.terminal && `· ${a.terminal}`} {a.remarks && `· ${a.remarks}`}
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mb-2 text-sm font-semibold text-text">Container Movement</h2>
+      <p className="mb-2 text-xs text-text-faint">
+        Drayage/trucking leg between a pickup point and a delivery point — distinct from the Activity Log above,
+        which tracks cargo-level receipt/loading/unloading/delivery events (fresacloud.com&apos;s Export Container
+        Movement report).
+      </p>
+      <form action={boundAddMovement} className="mb-4 flex max-w-2xl flex-wrap gap-2">
+        <select name="pickupCode" required defaultValue="">
+          <option value="" disabled>
+            Pickup Code…
+          </option>
+          {MOVEMENT_CODES.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <select name="deliveryCode" required defaultValue="">
+          <option value="" disabled>
+            Delivery Code…
+          </option>
+          {MOVEMENT_CODES.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <input name="movementDate" type="date" required />
+        <input name="remarks" placeholder="Remarks" className="flex-1" />
+        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
+          Add Movement
+        </button>
+      </form>
+
+      <ul className="mb-8 max-w-2xl space-y-1 text-sm">
+        {container.movements.length === 0 && <li className="text-text-faint">No movements logged yet.</li>}
+        {container.movements.map((m) => (
+          <li key={m.id} className="rounded-md border border-border-soft bg-bg-1 p-2 text-text">
+            <span className="text-text-faint">[{m.movementDate.toLocaleDateString()}]</span>{" "}
+            {movementCodeLabel(m.pickupCode)} → {movementCodeLabel(m.deliveryCode)} {m.remarks && `· ${m.remarks}`}
           </li>
         ))}
       </ul>

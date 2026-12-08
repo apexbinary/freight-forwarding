@@ -16,7 +16,13 @@ function optionalString(formData: FormData, name: string) {
   return v === "" ? null : v;
 }
 
-export async function createEnquiry(_prev: { error?: string } | undefined, formData: FormData) {
+// Backs the 5-step Create Enquiry wizard modal (EnquiryWizardModal) that
+// mirrors fresacloud.com's confirmed wizard shape (04-reference-field-
+// inventory.md, Enquiry Sheet section): Department pick -> Port Details ->
+// Planned Container/Consignment -> Charge Details -> Summary. Nothing is
+// written until this single Finish submit, matching the real app's
+// behavior of not persisting a draft on Cancel.
+export async function createEnquiryWizard(formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
@@ -27,25 +33,83 @@ export async function createEnquiry(_prev: { error?: string } | undefined, formD
   }
 
   const enquiryNo = await nextEnquiryNo(session.companyId);
+  const enquiryDateRaw = optionalString(formData, "enquiryDate");
 
   const booking = await prisma.booking.create({
     data: {
       companyId: session.companyId,
-      branchId: session.branchId,
+      branchId: optionalString(formData, "branchId") ?? session.branchId,
       createdById: session.userId,
       department,
       enquiryNo,
+      enquiryDate: enquiryDateRaw ? new Date(enquiryDateRaw) : undefined,
       clientOrgId,
-      porId: optionalString(formData, "porId"),
+      clientAddressId: optionalString(formData, "clientAddressId"),
       polId: optionalString(formData, "polId"),
       podId: optionalString(formData, "podId"),
-      pofId: optionalString(formData, "pofId"),
+      porId: optionalString(formData, "porId"),
+      placeOfDeliveryId: optionalString(formData, "placeOfDeliveryId"),
       incoTerm: optionalString(formData, "incoTerm"),
       serviceType: optionalString(formData, "serviceType"),
       carrierOrgId: optionalString(formData, "carrierOrgId"),
+      vesselId: optionalString(formData, "vesselId"),
+      voyageId: optionalString(formData, "voyageId"),
+      etd: optionalString(formData, "etd") ? new Date(String(formData.get("etd"))) : null,
+      eta: optionalString(formData, "eta") ? new Date(String(formData.get("eta"))) : null,
       remarks: optionalString(formData, "remarks"),
+
+      salesPersonId: optionalString(formData, "salesPersonId"),
+      salesCoordinatorId: optionalString(formData, "salesCoordinatorId"),
+      pricingCoordinatorId: optionalString(formData, "pricingCoordinatorId"),
+      flightNo: optionalString(formData, "flightNo"),
+      flightName: optionalString(formData, "flightName"),
+      networkName: optionalString(formData, "networkName"),
+      plannedPcs: formData.get("plannedPcs") ? Number(formData.get("plannedPcs")) : null,
+      grossWeight: optionalString(formData, "grossWeight") ?? undefined,
+      grossWeightUnit: optionalString(formData, "grossWeightUnit") ?? undefined,
+      volumeWeight: optionalString(formData, "volumeWeight") ?? undefined,
+      volumeWeightUnit: optionalString(formData, "volumeWeightUnit") ?? undefined,
+      volume: optionalString(formData, "volume") ?? undefined,
+      chargeableUnit: optionalString(formData, "chargeableUnit"),
+      plannedNoOfContainers: formData.get("plannedNoOfContainers") ? Number(formData.get("plannedNoOfContainers")) : null,
+      plannedContainerTypeId: optionalString(formData, "plannedContainerTypeId"),
+      hsCode: optionalString(formData, "hsCode"),
+      commodityDescription: optionalString(formData, "commodityDescription"),
     },
   });
+
+  const shipperOrgId = optionalString(formData, "shipperOrgId");
+  const consigneeOrgId = optionalString(formData, "consigneeOrgId");
+  await Promise.all([
+    shipperOrgId
+      ? prisma.bookingParty.create({ data: { bookingId: booking.id, type: "SHIPPER", orgId: shipperOrgId } })
+      : null,
+    consigneeOrgId
+      ? prisma.bookingParty.create({ data: { bookingId: booking.id, type: "CONSIGNEE", orgId: consigneeOrgId } })
+      : null,
+  ]);
+
+  const chargesJson = optionalString(formData, "charges");
+  if (chargesJson) {
+    const charges = JSON.parse(chargesJson) as Array<{
+      chargeMasterId: string;
+      currencyId: string;
+      qty: string;
+      saleRate: string;
+    }>;
+    for (const c of charges) {
+      if (!c.chargeMasterId || !c.currencyId) continue;
+      await prisma.bookingCharge.create({
+        data: {
+          bookingId: booking.id,
+          chargeMasterId: c.chargeMasterId,
+          currencyId: c.currencyId,
+          qty: c.qty || "1",
+          saleRate: c.saleRate || "0",
+        },
+      });
+    }
+  }
 
   await recordAudit({
     companyId: session.companyId,

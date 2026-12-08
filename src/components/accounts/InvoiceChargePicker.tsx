@@ -28,37 +28,39 @@ export function InvoiceChargePicker({
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
-    <form action={formAction} className="flex max-w-2xl flex-col gap-3">
+    <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="bookingId" value={bookingId} />
 
-      {vendors && (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {vendors && (
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Vendor *</label>
+            <select name="orgId" required defaultValue="">
+              <option value="" disabled>
+                Select…
+              </option>
+              {vendors.map((v) => (
+                <option key={v.value} value={v.value}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Vendor *</label>
-          <select name="orgId" required defaultValue="">
+          <label className="text-xs text-text-dim">Currency *</label>
+          <select name="currencyId" required defaultValue="">
             <option value="" disabled>
               Select…
             </option>
-            {vendors.map((v) => (
-              <option key={v.value} value={v.value}>
-                {v.label}
+            {currencies.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </select>
         </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Currency *</label>
-        <select name="currencyId" required defaultValue="">
-          <option value="" disabled>
-            Select…
-          </option>
-          {currencies.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div>

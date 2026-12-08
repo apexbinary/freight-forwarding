@@ -2,13 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { jtmCodeFromSlug, VOUCHER_TYPE_LABELS } from "@/lib/documents/voucherTypes";
+import { jtmCodeFromSlug, VOUCHER_TYPE_LABELS, INVOICE_TYPES } from "@/lib/documents/voucherTypes";
 import { ORG_CATEGORIES } from "@/lib/masters/orgCategories";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { FilterPanel, type FilterFieldDef } from "@/components/common/FilterPanel";
 import { resolveDateRange } from "@/lib/filters/dateRange";
 import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import type { OrgCategory, Prisma, VoucherStatus } from "@/generated/prisma/client";
+import { VoucherFormModal } from "@/components/accounts/VoucherFormModal";
+import { createSimpleVoucher, createInvoiceVoucher } from "../../actions";
 
 // 04 AC1 "All Vouchers": one row per voucher (not per GL line). Dr/Cr and
 // their FCY equivalents all equalled the voucher's own total amount across
@@ -42,12 +44,14 @@ export default async function VoucherListPage({
   const narration = param(sp, "narration");
   const coaId = param(sp, "coaId");
   const category = param(sp, "category");
+  const initialBookingId = param(sp, "bookingId");
 
-  const [branches, orgs, users, accounts] = await Promise.all([
+  const [branches, orgs, users, accounts, allCurrencies] = await Promise.all([
     prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
     prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
     prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
     prisma.chartOfAccount.findMany({ where: { companyId: session.companyId }, orderBy: { code: "asc" } }),
+    prisma.currency.findMany({ orderBy: { code: "asc" } }),
   ]);
 
   const where: Prisma.VoucherWhereInput = {
@@ -83,6 +87,37 @@ export default async function VoucherListPage({
   });
 
   const label = VOUCHER_TYPE_LABELS[jtmCode];
+  const isInvoice = INVOICE_TYPES.includes(jtmCode);
+  const sideField = jtmCode === "SALES_INVOICE" ? "saleVoucherId" : "costVoucherId";
+  const rateField = jtmCode === "SALES_INVOICE" ? "saleRate" : "costRate";
+
+  const [modalBookings, uninvoicedCharges, vendors] = isInvoice
+    ? await Promise.all([
+        prisma.booking.findMany({
+          where: { companyId: session.companyId },
+          include: { clientOrg: true },
+          orderBy: { enquiryDate: "desc" },
+        }),
+        prisma.bookingCharge.findMany({
+          where: { booking: { companyId: session.companyId }, [sideField]: null },
+          include: { chargeMaster: true, currency: true },
+        }),
+        jtmCode === "PURCHASE_INVOICE"
+          ? prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } })
+          : Promise.resolve([]),
+      ])
+    : [[], [], []];
+
+  const chargesByBooking: Record<string, { id: string; label: string; currencyCode: string; qty: string; rate: string }[]> = {};
+  for (const c of uninvoicedCharges) {
+    (chargesByBooking[c.bookingId] ??= []).push({
+      id: c.id,
+      label: c.chargeMaster.name,
+      currencyCode: c.currency.code,
+      qty: c.qty.toString(),
+      rate: (rateField === "saleRate" ? c.saleRate : c.costRate).toString(),
+    });
+  }
 
   const fields: FilterFieldDef[] = [
     { type: "select", name: "branchId", label: "Created Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
@@ -112,12 +147,19 @@ export default async function VoucherListPage({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-semibold text-text">{label}</h1>
-        <Link
-          href={`/accounts/vouchers/${type}/new`}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90"
-        >
-          Create
-        </Link>
+        <VoucherFormModal
+          label={label}
+          isInvoice={isInvoice}
+          rateField={isInvoice ? (rateField as "saleRate" | "costRate") : undefined}
+          simpleAction={isInvoice ? undefined : createSimpleVoucher.bind(null, jtmCode)}
+          invoiceAction={isInvoice ? createInvoiceVoucher.bind(null, jtmCode) : undefined}
+          organizations={orgs.map((o) => ({ value: o.id, label: o.name }))}
+          currencies={allCurrencies.map((c) => ({ value: c.id, label: c.code }))}
+          bookings={modalBookings.map((b) => ({ id: b.id, label: `${b.enquiryNo} — ${b.clientOrg.name}` }))}
+          chargesByBooking={chargesByBooking}
+          vendors={jtmCode === "PURCHASE_INVOICE" ? vendors.map((v) => ({ value: v.id, label: v.name })) : undefined}
+          initialBookingId={initialBookingId ?? undefined}
+        />
       </div>
 
       <FilterPanel
