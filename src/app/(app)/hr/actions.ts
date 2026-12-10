@@ -208,6 +208,61 @@ export async function createLeaveRequest(_prev: { error?: string } | undefined, 
   revalidatePath("/hr/leave-requests");
 }
 
+export async function updateLeaveRequest(id: string, _prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "edit");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const employeeId = String(formData.get("employeeId") ?? "");
+  const branchId = String(formData.get("branchId") ?? "");
+  const leaveType = String(formData.get("leaveType") ?? "");
+  const fromDate = String(formData.get("fromDate") ?? "");
+  const toDate = String(formData.get("toDate") ?? "");
+  if (!employeeId || !branchId || !leaveType || !fromDate || !toDate) {
+    return { error: "Employee, branch, leave type, and dates are required." };
+  }
+
+  const from = new Date(fromDate);
+  const to = new Date(toDate);
+  const noOfDays = optionalInt(formData, "noOfDays") ?? Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
+
+  await prisma.leaveRequest.update({
+    where: { id },
+    data: {
+      employeeId,
+      branchId,
+      leaveType: leaveType as LeaveType,
+      fromDate: from,
+      toDate: to,
+      noOfDays,
+      dateOfReturnToWork: optionalDate(formData, "dateOfReturnToWork"),
+      departmentHeadId: optionalString(formData, "departmentHeadId"),
+      status: (String(formData.get("leaveStatus") ?? "PENDING") as LeaveStatus),
+      salaryAdvanceRequired: formData.get("salaryAdvanceRequired") === "true",
+      contactDetail: optionalString(formData, "contactDetail"),
+      clAvailableDays: optionalInt(formData, "clAvailableDays"),
+      annualAvailableDays: optionalInt(formData, "annualAvailableDays"),
+      reason: optionalString(formData, "reason"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "LeaveRequest",
+    entityId: id,
+    action: "UPDATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath("/hr/leave-requests");
+}
+
 export async function decideLeaveRequest(id: string, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
@@ -244,6 +299,140 @@ export async function decideLeaveRequest(id: string, formData: FormData) {
   });
 
   revalidatePath("/hr/leave-requests");
+}
+
+export async function createSalaryPayment(_prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "create");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const employeeId = String(formData.get("employeeId") ?? "");
+  const branchId = String(formData.get("branchId") ?? "");
+  const salaryDateRaw = String(formData.get("salaryDate") ?? "");
+  const salaryMonthRaw = String(formData.get("salaryMonth") ?? ""); // "YYYY-MM"
+  const workingDays = optionalInt(formData, "workingDays");
+  const drCr = String(formData.get("drCr") ?? "");
+  const currencyId = String(formData.get("currencyId") ?? "");
+  const amountRaw = String(formData.get("amount") ?? "").trim();
+  if (!employeeId || !branchId || !salaryDateRaw || !salaryMonthRaw || !workingDays || !drCr || !currencyId || !amountRaw) {
+    return { error: "Employee, Branch, Salary Date, Salary Month, No of Working Day, Dr/Cr, Currency, and FCY Salary Amount are required." };
+  }
+
+  const salaryDate = new Date(salaryDateRaw);
+  const month = new Date(`${salaryMonthRaw}-01T00:00:00.000Z`);
+  const amount = new Prisma.Decimal(amountRaw);
+
+  await prisma.salaryPayment.upsert({
+    where: { employeeId_month: { employeeId, month } },
+    create: {
+      companyId: session.companyId,
+      employeeId,
+      branchId,
+      month,
+      amount,
+      salaryDate,
+      workingDays,
+      drCr,
+      currencyId,
+      clDays: optionalInt(formData, "clDays"),
+      plDays: optionalInt(formData, "plDays"),
+      slDays: optionalInt(formData, "slDays"),
+      paymentType: optionalString(formData, "paymentType"),
+      remarks: optionalString(formData, "remarks"),
+    },
+    update: {
+      branchId,
+      amount,
+      salaryDate,
+      workingDays,
+      drCr,
+      currencyId,
+      clDays: optionalInt(formData, "clDays"),
+      plDays: optionalInt(formData, "plDays"),
+      slDays: optionalInt(formData, "slDays"),
+      paymentType: optionalString(formData, "paymentType"),
+      remarks: optionalString(formData, "remarks"),
+    },
+  });
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "SalaryPayment",
+    entityId: employeeId,
+    action: "CREATE",
+    changedById: session.userId,
+    remarks: `Payroll created for ${salaryMonthRaw}`,
+  });
+
+  revalidatePath("/hr/payroll");
+}
+
+export async function updateSalaryPayment(id: string, _prev: { error?: string } | undefined, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+  try {
+    requirePermission(session, "HR", "edit");
+  } catch (err) {
+    if (err instanceof PermissionDeniedError) return { error: err.message };
+    throw err;
+  }
+
+  const employeeId = String(formData.get("employeeId") ?? "");
+  const branchId = String(formData.get("branchId") ?? "");
+  const salaryDateRaw = String(formData.get("salaryDate") ?? "");
+  const salaryMonthRaw = String(formData.get("salaryMonth") ?? ""); // "YYYY-MM"
+  const workingDays = optionalInt(formData, "workingDays");
+  const drCr = String(formData.get("drCr") ?? "");
+  const currencyId = String(formData.get("currencyId") ?? "");
+  const amountRaw = String(formData.get("amount") ?? "").trim();
+  if (!employeeId || !branchId || !salaryDateRaw || !salaryMonthRaw || !workingDays || !drCr || !currencyId || !amountRaw) {
+    return { error: "Employee, Branch, Salary Date, Salary Month, No of Working Day, Dr/Cr, Currency, and FCY Salary Amount are required." };
+  }
+
+  const salaryDate = new Date(salaryDateRaw);
+  const month = new Date(`${salaryMonthRaw}-01T00:00:00.000Z`);
+  const amount = new Prisma.Decimal(amountRaw);
+
+  try {
+    await prisma.salaryPayment.update({
+      where: { id },
+      data: {
+        employeeId,
+        branchId,
+        month,
+        amount,
+        salaryDate,
+        workingDays,
+        drCr,
+        currencyId,
+        clDays: optionalInt(formData, "clDays"),
+        plDays: optionalInt(formData, "plDays"),
+        slDays: optionalInt(formData, "slDays"),
+        paymentType: optionalString(formData, "paymentType"),
+        remarks: optionalString(formData, "remarks"),
+      },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return { error: "A payroll record already exists for this employee and month." };
+    }
+    throw err;
+  }
+
+  await recordAudit({
+    companyId: session.companyId,
+    entityType: "SalaryPayment",
+    entityId: id,
+    action: "UPDATE",
+    changedById: session.userId,
+  });
+
+  revalidatePath("/hr/payroll");
 }
 
 export async function generatePayroll(_prev: { error?: string } | undefined, formData: FormData) {
@@ -386,28 +575,6 @@ export async function uploadSalaryLedger(_prev: { error?: string } | undefined, 
   revalidatePath("/hr/salary-upload");
   revalidatePath("/hr/payroll");
   return { error: skipped > 0 ? `${created} applied, ${skipped} row(s) skipped (employee code not found).` : undefined };
-}
-
-export async function markSalaryPaid(id: string) {
-  const session = await getSession();
-  if (!session) throw new Error("UNAUTHENTICATED");
-  requirePermission(session, "HR", "edit");
-
-  await prisma.salaryPayment.update({
-    where: { id },
-    data: { status: "PAID", paidDate: new Date() },
-  });
-
-  await recordAudit({
-    companyId: session.companyId,
-    entityType: "SalaryPayment",
-    entityId: id,
-    action: "STATUS_CHANGE",
-    changedById: session.userId,
-    remarks: "Marked paid",
-  });
-
-  revalidatePath("/hr/payroll");
 }
 
 // Employee detail page's 6 child-record tabs (Education/Address/Documents/

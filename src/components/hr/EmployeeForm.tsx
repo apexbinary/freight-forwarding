@@ -210,6 +210,9 @@ export function EmployeeForm({
             ))}
           </select>
         </Field>
+        <Field label="Grade">
+          <input name="grade" defaultValue={v.grade ?? ""} />
+        </Field>
       </div>
 
       {/* Tab strip — all panels stay mounted (just hidden) so switching
@@ -301,9 +304,6 @@ export function EmployeeForm({
         </Field>
         <Field label="Date of Join">
           <input type="date" name="joiningDate" defaultValue={v.joiningDate ?? ""} />
-        </Field>
-        <Field label="Grade">
-          <input name="grade" defaultValue={v.grade ?? ""} />
         </Field>
         <Field label="MOL ID">
           <input name="molId" defaultValue={v.molId ?? ""} />

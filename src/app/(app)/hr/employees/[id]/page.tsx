@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { DetailHeader } from "@/components/detail/DetailHeader";
 import { TabStrip } from "@/components/detail/TabStrip";
 import { EmployeeFormModal } from "@/components/hr/EmployeeFormModal";
+import { EmployeeRecordModal } from "@/components/hr/EmployeeRecordModal";
 import { updateEmployee } from "../../actions";
 import {
   addEmployeeEducation,
@@ -103,18 +104,17 @@ export default async function EmployeeDetailPage({
 
   const educationTab = (
     <div>
-      <form action={boundAddEducation} className="mb-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-        <input name="course" placeholder="Course" />
-        <input name="institute" placeholder="Institute" />
-        <input name="passedOutYear" type="number" placeholder="Passed Out Year" />
-        <input name="completionStatus" placeholder="Completion Status" />
-        <input name="percentage" type="number" step="0.01" placeholder="Percentage" />
-        <input name="courseDescription" placeholder="Course Description" className="col-span-2" />
-        <input name="remarks" placeholder="Remarks" className="col-span-2" />
-        <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white sm:col-span-4">
-          Add Education
-        </button>
-      </form>
+      <EmployeeRecordModal title="Add Education" action={boundAddEducation}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <input name="course" placeholder="Course" />
+          <input name="institute" placeholder="Institute" />
+          <input name="passedOutYear" type="number" placeholder="Passed Out Year" />
+          <input name="completionStatus" placeholder="Completion Status" />
+          <input name="percentage" type="number" step="0.01" placeholder="Percentage" />
+          <input name="courseDescription" placeholder="Course Description" className="col-span-2 sm:col-span-3" />
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
+        </div>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.educations.length === 0 && <li className="text-text-faint">No education history yet.</li>}
         {employee.educations.map((e) => (
@@ -129,25 +129,24 @@ export default async function EmployeeDetailPage({
 
   const addressTab = (
     <div>
-      <form action={boundAddAddress} className="mb-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-        <input name="buildingName" placeholder="Building Name" />
-        <input name="doorNo" placeholder="Door No" />
-        <input name="street" placeholder="Street" className="col-span-2" />
-        <input name="territoryArea" placeholder="Territory / Area" />
-        <input name="city" placeholder="City" />
-        <input name="zoneState" placeholder="Zone / State" />
-        <input name="zipPostal" placeholder="Zip / Postal" />
-        <input name="country" placeholder="Country" />
-        <input name="mobile" placeholder="Mobile" />
-        <input name="phone" placeholder="Phone" />
-        <input name="email" type="email" placeholder="Email" />
-        <input name="latitude" type="number" step="0.000001" placeholder="Latitude" />
-        <input name="longitude" type="number" step="0.000001" placeholder="Longitude" />
-        <input name="remarks" placeholder="Remarks" className="col-span-2" />
-        <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white sm:col-span-4">
-          Add Address
-        </button>
-      </form>
+      <EmployeeRecordModal title="Add Address" action={boundAddAddress}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <input name="buildingName" placeholder="Building Name" />
+          <input name="doorNo" placeholder="Door No" />
+          <input name="street" placeholder="Street" className="col-span-2 sm:col-span-1" />
+          <input name="territoryArea" placeholder="Territory / Area" />
+          <input name="city" placeholder="City" />
+          <input name="zoneState" placeholder="Zone / State" />
+          <input name="zipPostal" placeholder="Zip / Postal" />
+          <input name="country" placeholder="Country" />
+          <input name="mobile" placeholder="Mobile" />
+          <input name="phone" placeholder="Phone" />
+          <input name="email" type="email" placeholder="Email" />
+          <input name="latitude" type="number" step="0.000001" placeholder="Latitude" />
+          <input name="longitude" type="number" step="0.000001" placeholder="Longitude" />
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
+        </div>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.addresses.length === 0 && <li className="text-text-faint">No addresses yet.</li>}
         {employee.addresses.map((a) => (
@@ -165,55 +164,54 @@ export default async function EmployeeDetailPage({
 
   const documentsTab = (
     <div>
-      <form action={boundAddDocument} className="mb-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-        <select name="type" required defaultValue="">
-          <option value="" disabled>
-            Type…
-          </option>
-          {DOCUMENT_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t.replaceAll("_", " ")}
+      <EmployeeRecordModal title="Add Document" action={boundAddDocument}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <select name="type" required defaultValue="">
+            <option value="" disabled>
+              Type…
             </option>
-          ))}
-        </select>
-        <input name="code" placeholder="Code" />
-        <input name="name" placeholder="Name" />
-        <input name="documentNo" placeholder="Document No" />
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Date</label>
-          <input name="date" type="date" />
+            {DOCUMENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+          <input name="code" placeholder="Code" />
+          <input name="name" placeholder="Name" />
+          <input name="documentNo" placeholder="Document No" />
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Date</label>
+            <input name="date" type="date" />
+          </div>
+          <input name="authorityName" placeholder="Authority Name" />
+          <input name="placeOfIssue" placeholder="Place of Issue" />
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Date of Issue</label>
+            <input name="dateOfIssue" type="date" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Date of Expiry</label>
+            <input name="dateOfExpiry" type="date" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Received Date</label>
+            <input name="receivedDate" type="date" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Sent Date</label>
+            <input name="sentDate" type="date" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Image Upload</label>
+            <input name="imageUpload" type="file" accept="image/*" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Upload Document</label>
+            <input name="documentUpload" type="file" />
+          </div>
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
         </div>
-        <input name="authorityName" placeholder="Authority Name" />
-        <input name="placeOfIssue" placeholder="Place of Issue" />
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Date of Issue</label>
-          <input name="dateOfIssue" type="date" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Date of Expiry</label>
-          <input name="dateOfExpiry" type="date" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Received Date</label>
-          <input name="receivedDate" type="date" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Sent Date</label>
-          <input name="sentDate" type="date" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Image Upload</label>
-          <input name="imageUpload" type="file" accept="image/*" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Upload Document</label>
-          <input name="documentUpload" type="file" />
-        </div>
-        <input name="remarks" placeholder="Remarks" className="col-span-2" />
-        <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white sm:col-span-4">
-          Add Document
-        </button>
-      </form>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.documents.length === 0 && <li className="text-text-faint">No documents yet.</li>}
         {employee.documents.map((d) => (
@@ -244,25 +242,24 @@ export default async function EmployeeDetailPage({
 
   const experienceTab = (
     <div>
-      <form action={boundAddExperience} className="mb-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-        <input name="companyName" placeholder="Company Name" />
-        <input name="designation" placeholder="Designation" />
-        <input name="department" placeholder="Department" />
-        <input name="natureOfJob" placeholder="Nature of Job" />
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">From</label>
-          <input name="fromDate" type="date" />
+      <EmployeeRecordModal title="Add Work Experience" action={boundAddExperience}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <input name="companyName" placeholder="Company Name" />
+          <input name="designation" placeholder="Designation" />
+          <input name="department" placeholder="Department" />
+          <input name="natureOfJob" placeholder="Nature of Job" />
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">From</label>
+            <input name="fromDate" type="date" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">To</label>
+            <input name="toDate" type="date" />
+          </div>
+          <input name="reasonForRelieving" placeholder="Reason for Relieving" className="col-span-2 sm:col-span-3" />
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">To</label>
-          <input name="toDate" type="date" />
-        </div>
-        <input name="reasonForRelieving" placeholder="Reason for Relieving" className="col-span-2" />
-        <input name="remarks" placeholder="Remarks" className="col-span-2" />
-        <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white sm:col-span-4">
-          Add Experience
-        </button>
-      </form>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.experiences.length === 0 && <li className="text-text-faint">No work experience yet.</li>}
         {employee.experiences.map((ex) => (
@@ -277,26 +274,25 @@ export default async function EmployeeDetailPage({
 
   const accountTab = (
     <div>
-      <form action={boundAddAccount} className="mb-4 flex max-w-2xl flex-wrap gap-2">
-        <input name="coaCode" placeholder="Account / COA" />
-        <select name="currencyId" defaultValue="">
-          <option value="">Currency…</option>
-          {currencies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code}
-            </option>
-          ))}
-        </select>
-        <select name="status" defaultValue="ACTIVE">
-          <option value="ACTIVE">Active</option>
-          <option value="INVALID">Invalid</option>
-          <option value="BLOCK">Block</option>
-        </select>
-        <input name="remarks" placeholder="Remarks" className="flex-1" />
-        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Add Account
-        </button>
-      </form>
+      <EmployeeRecordModal title="Add Account" action={boundAddAccount}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <input name="coaCode" placeholder="Account / COA" />
+          <select name="currencyId" defaultValue="">
+            <option value="">Currency…</option>
+            {currencies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code}
+              </option>
+            ))}
+          </select>
+          <select name="status" defaultValue="ACTIVE">
+            <option value="ACTIVE">Active</option>
+            <option value="INVALID">Invalid</option>
+            <option value="BLOCK">Block</option>
+          </select>
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
+        </div>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.accounts.length === 0 && <li className="text-text-faint">No accounts yet.</li>}
         {employee.accounts.map((a) => (
@@ -314,45 +310,44 @@ export default async function EmployeeDetailPage({
 
   const bankTab = (
     <div>
-      <form action={boundAddBank} className="mb-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-        <input name="bankName" placeholder="Bank Name" />
-        <input name="bankBranch" placeholder="Bank Branch" />
-        <input name="address1" placeholder="Address 1" />
-        <input name="address2" placeholder="Address 2" />
-        <input name="chequeAccountHolderName" placeholder="Account Holder Name in Cheque" className="col-span-2" />
-        <input name="accountHolderFullName" placeholder="Account Holder Full Name" className="col-span-2" />
-        <input name="accountNo" placeholder="Account No" />
-        <select name="accountType" defaultValue="">
-          <option value="">Account Type…</option>
-          <option value="SAVINGS">Savings</option>
-          <option value="CURRENT">Current</option>
-        </select>
-        <select name="virtualAccount" defaultValue="false">
-          <option value="false">Virtual Account: No</option>
-          <option value="true">Virtual Account: Yes</option>
-        </select>
-        <select name="currencyId" defaultValue="">
-          <option value="">Currency…</option>
-          {currencies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code}
-            </option>
-          ))}
-        </select>
-        <input name="swiftCode" placeholder="Swift Code" />
-        <input name="ifscCode" placeholder="IFSC Code" />
-        <input name="ibanCode" placeholder="IBAN Code" />
-        <input name="country" placeholder="Country" />
-        <select name="status" defaultValue="ACTIVE">
-          <option value="ACTIVE">Active</option>
-          <option value="INVALID">Invalid</option>
-          <option value="BLOCK">Block</option>
-        </select>
-        <input name="remarks" placeholder="Remarks" className="col-span-2" />
-        <button type="submit" className="col-span-2 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white sm:col-span-4">
-          Add Bank
-        </button>
-      </form>
+      <EmployeeRecordModal title="Add Bank" action={boundAddBank}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <input name="bankName" placeholder="Bank Name" />
+          <input name="bankBranch" placeholder="Bank Branch" />
+          <input name="address1" placeholder="Address 1" />
+          <input name="address2" placeholder="Address 2" />
+          <input name="chequeAccountHolderName" placeholder="Account Holder Name in Cheque" className="col-span-2 sm:col-span-1" />
+          <input name="accountHolderFullName" placeholder="Account Holder Full Name" className="col-span-2 sm:col-span-1" />
+          <input name="accountNo" placeholder="Account No" />
+          <select name="accountType" defaultValue="">
+            <option value="">Account Type…</option>
+            <option value="SAVINGS">Savings</option>
+            <option value="CURRENT">Current</option>
+          </select>
+          <select name="virtualAccount" defaultValue="false">
+            <option value="false">Virtual Account: No</option>
+            <option value="true">Virtual Account: Yes</option>
+          </select>
+          <select name="currencyId" defaultValue="">
+            <option value="">Currency…</option>
+            {currencies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code}
+              </option>
+            ))}
+          </select>
+          <input name="swiftCode" placeholder="Swift Code" />
+          <input name="ifscCode" placeholder="IFSC Code" />
+          <input name="ibanCode" placeholder="IBAN Code" />
+          <input name="country" placeholder="Country" />
+          <select name="status" defaultValue="ACTIVE">
+            <option value="ACTIVE">Active</option>
+            <option value="INVALID">Invalid</option>
+            <option value="BLOCK">Block</option>
+          </select>
+          <input name="remarks" placeholder="Remarks" className="col-span-2 sm:col-span-3" />
+        </div>
+      </EmployeeRecordModal>
       <ul className="space-y-2 text-sm">
         {employee.banks.length === 0 && <li className="text-text-faint">No bank records yet.</li>}
         {employee.banks.map((b) => (

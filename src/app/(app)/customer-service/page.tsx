@@ -25,36 +25,43 @@ export default function CustomerServiceHomePage() {
             icon: "radar",
           },
           {
+            href: "/customer-service/all-shipments",
             title: "All Shipments",
             description: "View all shipments by salesperson, customer, and department.",
             icon: "search",
           },
           {
+            href: "/customer-service/pricing-dashboard",
             title: "Pricing Dashboard",
             description: "View Open Enquiry Report and enquiry status-wise statistics.",
             icon: "line-chart",
           },
           {
+            href: "/customer-service/sailing-schedule",
             title: "Sailing Schedule",
             description: "Create weekly/monthly schedules of cargo/shipment movements.",
             icon: "ship",
           },
           {
+            href: "/customer-service/agent-edi",
             title: "Shipment - Agent EDI",
             description: "Generate and download Agent EDI files.",
             icon: "file-signature",
           },
           {
+            href: "/customer-service/shipment-costing-search",
             title: "Shipment Costing Search",
             description: "Search shipments with charges and shipment details.",
             icon: "money",
           },
           {
+            href: "/customer-service/dock-schedule",
             title: "Warehouse Dock Schedule Report",
             description: "View and manage warehouse dock schedules.",
             icon: "warehouse",
           },
           {
+            href: "/customer-service/reports",
             title: "Reports - CS",
             description: "Agent followup, shipments list, buyer consolidation, and more.",
             icon: "clipboard",

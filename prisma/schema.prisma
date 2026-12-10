@@ -22,44 +22,53 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branches           Branch[]
-  users              User[]
-  roles              Role[]
-  organizations      Organization[]
-  exchangeRates      ExchangeRate[]
-  commodities        Commodity[]
-  chargeMasters      ChargeMaster[]
-  vessels            Vessel[]
-  auditLogs          AuditLog[]
-  comments           Comment[]
-  attachments        Attachment[]
-  followUps          FollowUp[]
-  bookings           Booking[]
-  quotations         Quotation[]
-  vouchers           Voucher[]
-  chartOfAccounts    ChartOfAccount[]
-  glEntries          GLEntry[]
-  ediFormats         EdiFormat[]
-  ediExports         EdiExport[]
-  employees          Employee[]
-  leaveRequests      LeaveRequest[]
-  salaryPayments     SalaryPayment[]
-  aiExtractionJobs   AiExtractionJob[]
-  notificationLogs   NotificationLog[]
-  divisions          Division[]
-  designations       Designation[]
-  categoryMasters    CategoryMaster[]
-  organizationGroups OrganizationGroup[]
-  clauseMasters      ClauseMaster[]
-  salesCallSheets    SalesCallSheet[]
-  salesLeads         SalesLead[]
-  clientRequests     ClientRequest[]
-  rateCharges        RateCharge[]
-  salesBudgets       SalesBudget[]
-  onlineTariffs      OnlineTariff[]
-  chargeTemplates    ChargeTemplate[]
-  paymentRequests    PaymentRequest[]
-  backupRequests     BackupRequest[]
+  branches             Branch[]
+  users                User[]
+  roles                Role[]
+  organizations        Organization[]
+  exchangeRates        ExchangeRate[]
+  commodities          Commodity[]
+  chargeMasters        ChargeMaster[]
+  vessels              Vessel[]
+  auditLogs            AuditLog[]
+  comments             Comment[]
+  attachments          Attachment[]
+  followUps            FollowUp[]
+  bookings             Booking[]
+  quotations           Quotation[]
+  vouchers             Voucher[]
+  chartOfAccounts      ChartOfAccount[]
+  glEntries            GLEntry[]
+  ediFormats           EdiFormat[]
+  ediExports           EdiExport[]
+  employees            Employee[]
+  leaveRequests        LeaveRequest[]
+  salaryPayments       SalaryPayment[]
+  aiExtractionJobs     AiExtractionJob[]
+  notificationLogs     NotificationLog[]
+  divisions            Division[]
+  designations         Designation[]
+  categoryMasters      CategoryMaster[]
+  organizationGroups   OrganizationGroup[]
+  clauseMasters        ClauseMaster[]
+  salesCallSheets      SalesCallSheet[]
+  salesLeads           SalesLead[]
+  clientRequests       ClientRequest[]
+  rateCharges          RateCharge[]
+  salesBudgets         SalesBudget[]
+  onlineTariffs        OnlineTariff[]
+  chargeTemplates      ChargeTemplate[]
+  paymentRequests      PaymentRequest[]
+  backupRequests       BackupRequest[]
+  activityMasters      ActivityMaster[]
+  containerInventories ContainerInventory[]
+  storageSlabs         StorageSlab[]
+  salesCallActivities  SalesCallActivity[]
+  portClauseMaps       PortClauseMap[]
+  bookmarks            Bookmark[]
+  trackingUsers        TrackingUser[]
+  sailingSchedules     SailingSchedule[]
+  dockSchedules        DockSchedule[]
 }
 
 model Branch {
@@ -80,10 +89,14 @@ model Branch {
   employees                   Employee[]
   organizations               Organization[]
   leaveRequests               LeaveRequest[]
+  salaryPayments              SalaryPayment[]
   onlineTariffs               OnlineTariff[]
   vouchersAsControllingBranch Voucher[]          @relation("VoucherControllingBranch")
+  bookingsAsControllingBranch Booking[]          @relation("BookingControllingBranch")
   chargeTemplates             ChargeTemplate[]
   paymentRequests             PaymentRequest[]
+  storageSlabs                StorageSlab[]
+  dockSchedules               DockSchedule[]
 
   @@unique([companyId, code])
 }
@@ -196,6 +209,7 @@ model User {
   salesBudgetsCreated          SalesBudget[]      @relation("SalesBudgetCreatedBy")
   quotationsCreated            Quotation[]        @relation("QuotationCreatedBy")
   paymentRequestsCreated       PaymentRequest[]
+  bookmarks                    Bookmark[]
 
   @@unique([companyId, username])
 }
@@ -444,16 +458,19 @@ model Location {
   voyagesAsPol Voyage[] @relation("VoyagePol")
   voyagesAsPod Voyage[] @relation("VoyagePod")
 
-  bookingsAsPor              Booking[]      @relation("BookingPor")
-  bookingsAsPol              Booking[]      @relation("BookingPol")
-  bookingsAsPod              Booking[]      @relation("BookingPod")
-  bookingsAsPof              Booking[]      @relation("BookingPof")
-  bookingsAsPlaceOfDelivery  Booking[]      @relation("BookingPlaceOfDelivery")
-  salesBudgetsAsPor          SalesBudget[]  @relation("SalesBudgetPor")
-  salesBudgetsAsPof          SalesBudget[]  @relation("SalesBudgetPof")
-  organizationsAsPort        Organization[] @relation("OrganizationPort")
-  onlineTariffsAsOrigin      OnlineTariff[] @relation("OnlineTariffOrigin")
-  onlineTariffsAsDestination OnlineTariff[] @relation("OnlineTariffDestination")
+  bookingsAsPor              Booking[]         @relation("BookingPor")
+  bookingsAsPol              Booking[]         @relation("BookingPol")
+  bookingsAsPod              Booking[]         @relation("BookingPod")
+  bookingsAsPof              Booking[]         @relation("BookingPof")
+  bookingsAsPlaceOfDelivery  Booking[]         @relation("BookingPlaceOfDelivery")
+  salesBudgetsAsPor          SalesBudget[]     @relation("SalesBudgetPor")
+  salesBudgetsAsPof          SalesBudget[]     @relation("SalesBudgetPof")
+  organizationsAsPort        Organization[]    @relation("OrganizationPort")
+  onlineTariffsAsOrigin      OnlineTariff[]    @relation("OnlineTariffOrigin")
+  onlineTariffsAsDestination OnlineTariff[]    @relation("OnlineTariffDestination")
+  portClauseMaps             PortClauseMap[]
+  sailingSchedulesAsPol      SailingSchedule[] @relation("SailingSchedulePol")
+  sailingSchedulesAsPod      SailingSchedule[] @relation("SailingSchedulePod")
 
   @@unique([type, code])
   @@index([countryId])
@@ -499,6 +516,8 @@ model Currency {
   paymentRequests          PaymentRequest[]
   employeeAccounts         EmployeeAccount[]
   employeeBanks            EmployeeBank[]
+  containerInventories     ContainerInventory[]
+  storageSlabs             StorageSlab[]
 }
 
 model ContainerType {
@@ -528,9 +547,10 @@ model ContainerType {
   payloadWeightLb Decimal? @db.Decimal(10, 2)
   remarks         String?
 
-  bookingContainers BookingContainer[]
-  rateBasisEntries  RateBasis[]
-  plannedInBookings Booking[]
+  bookingContainers    BookingContainer[]
+  rateBasisEntries     RateBasis[]
+  plannedInBookings    Booking[]
+  containerInventories ContainerInventory[]
 }
 
 model Zone {
@@ -676,19 +696,24 @@ model Organization {
   contacts   OrganizationContact[]
   accounts   OrganizationAccount[]
 
-  bookingsAsClient        Booking[]         @relation("BookingClient")
-  bookingsAsCarrier       Booking[]         @relation("BookingCarrier")
-  bookingsAsCarrierAgent  Booking[]         @relation("BookingCarrierAgent")
-  bookingParties          BookingParty[]
-  vouchers                Voucher[]
-  salesCallSheetsAsClient SalesCallSheet[]  @relation("SalesCallSheetClient")
-  salesBudgetsAsClient    SalesBudget[]     @relation("SalesBudgetClient")
-  salesBudgetsAsCarrier   SalesBudget[]     @relation("SalesBudgetCarrier")
-  clauseMastersAsCarrier  ClauseMaster[]
-  onlineTariffs           OnlineTariff[]
-  chargeTemplates         ChargeTemplate[]
-  paymentRequests         PaymentRequest[]
-  aiExtractionJobs        AiExtractionJob[]
+  bookingsAsClient          Booking[]            @relation("BookingClient")
+  bookingsAsCarrier         Booking[]            @relation("BookingCarrier")
+  bookingsAsCarrierAgent    Booking[]            @relation("BookingCarrierAgent")
+  bookingParties            BookingParty[]
+  vouchers                  Voucher[]
+  salesCallSheetsAsClient   SalesCallSheet[]     @relation("SalesCallSheetClient")
+  salesBudgetsAsClient      SalesBudget[]        @relation("SalesBudgetClient")
+  salesBudgetsAsCarrier     SalesBudget[]        @relation("SalesBudgetCarrier")
+  clauseMastersAsCarrier    ClauseMaster[]
+  onlineTariffs             OnlineTariff[]
+  chargeTemplates           ChargeTemplate[]
+  paymentRequests           PaymentRequest[]
+  aiExtractionJobs          AiExtractionJob[]
+  activityMasters           ActivityMaster[]
+  containerInventoryLeases  ContainerInventory[]
+  storageSlabs              StorageSlab[]
+  sailingSchedulesAsCarrier SailingSchedule[]
+  dockSchedulesAsClient     DockSchedule[]
 
   @@unique([companyId, code])
 }
@@ -864,6 +889,7 @@ model ChargeMaster {
   bookingCharges BookingCharge[]
   rateCharges    RateCharge[]
   templateLines  ChargeTemplateLine[]
+  storageSlabs   StorageSlab[]
 
   @@unique([companyId, code])
 }
@@ -928,9 +954,10 @@ model Vessel {
   callsign      String?
   remarks       String?
 
-  company  Company   @relation(fields: [companyId], references: [id])
-  voyages  Voyage[]
-  bookings Booking[]
+  company          Company           @relation(fields: [companyId], references: [id])
+  voyages          Voyage[]
+  bookings         Booking[]
+  sailingSchedules SailingSchedule[]
 }
 
 model Voyage {
@@ -985,6 +1012,20 @@ enum EnquiryStatus {
   // Live-verified against fresacloud.com's Enquiry Sheet result rows
   // (2026-12-07) — not previously recorded.
   QUOTED
+  // Added 09-Dec-2026 for Customer Service's Pricing Dashboard — its
+  // Enquiry Status filter is confirmed wider (17 values) than Enquiry
+  // Sheet's own 7-value list (04-reference-field-inventory.md "Pricing
+  // Dashboard"), same underlying column, more values ever observed.
+  CREATED
+  DRAFT
+  VERIFIED
+  SENT_FOR_REVIEW
+  FOLLOW_UP_1
+  FOLLOW_UP_2
+  FOLLOW_UP_3
+  CANCELLED
+  LOST
+  NO_RESPONSE
 }
 
 enum BlStatus {
@@ -1076,6 +1117,11 @@ enum PartyType {
   // Added for Management Dashboard Reports (04 M6) — confirmed as its
   // own column distinct from Origin/Destination Agent above.
   DELIVERY_AGENT
+  // Added 09-Dec-2026 for Customer Service's All Shipments (04, 78
+  // confirmed columns) — "Document Agent" and "Co-Loader" are their own
+  // columns distinct from every party type above.
+  DOCUMENT_AGENT
+  CO_LOADER
 }
 
 enum QuotationStatus {
@@ -1227,6 +1273,33 @@ model Booking {
   proofOfDelivery   String?
   claimDate         DateTime?
 
+  // Added 09-Dec-2026 for Customer Service's All Shipments (04, 78
+  // confirmed result columns) — the remaining fields that page).tsx
+  // (04-reference-field-inventory.md "All Shipments: full result
+  // columns") that have no existing home on Booking. All nullable/
+  // additive, no behavior change for other modules' queries.
+  // Confirmed as its own column across 4 Customer Service screens (All
+  // Shipments, Shipment Tracking, Shipment Costing Search, Shipment
+  // Monitor) — same concept as Voucher's controllingBranchId, distinct
+  // from the booking's own branchId.
+  controllingBranchId String?
+  barcodeScannedValue String?
+  barcodeScannedDate  DateTime?
+  haz                 Boolean?  @default(false)
+  hazType             String?
+  doValidUpto         DateTime?
+  lotNo               String?
+  roroBrand           String?
+  roroChasisNo        String?
+  roroModel           String?
+  freeTimeCargo       String?
+  deliveredDate       DateTime?
+  handlingPerson      String?
+  terminal            String?
+  isLocalClient       Boolean?  @default(false)
+  marksNo             String?
+  isFoc               Boolean?  @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1250,6 +1323,7 @@ model Booking {
   voyage               Voyage?              @relation(fields: [voyageId], references: [id])
   clientAddress        OrganizationAddress? @relation(fields: [clientAddressId], references: [id])
   plannedContainerType ContainerType?       @relation(fields: [plannedContainerTypeId], references: [id])
+  controllingBranch    Branch?              @relation("BookingControllingBranch", fields: [controllingBranchId], references: [id])
 
   parentBooking  Booking?  @relation("JobConsolidation", fields: [parentBookingId], references: [id])
   childShipments Booking[] @relation("JobConsolidation")
@@ -1263,6 +1337,9 @@ model Booking {
   vouchers         Voucher[]
   paymentRequests  PaymentRequest[]
   truckPositions   TruckPosition[]
+  kpi              BookingKpi?
+  customs          BookingCustoms?
+  shipmentDsr      ShipmentDsr?
 
   @@unique([companyId, enquiryNo])
 }
@@ -1444,8 +1521,9 @@ model ClauseMaster {
   stampIdentifier String?
   remarks         String?
 
-  company    Company       @relation(fields: [companyId], references: [id])
-  carrierOrg Organization? @relation(fields: [carrierOrgId], references: [id])
+  company        Company         @relation(fields: [companyId], references: [id])
+  carrierOrg     Organization?   @relation(fields: [carrierOrgId], references: [id])
+  portClauseMaps PortClauseMap[]
 }
 
 model EdiExport {
@@ -2148,6 +2226,7 @@ model SalaryPayment {
   // deliberately isn't wired into the generic Voucher/GL engine (see note
   // above the AI-document-extraction block further down).
   salaryDate    DateTime?
+  branchId      String?
   clDays        Int?
   plDays        Int?
   slDays        Int?
@@ -2175,6 +2254,7 @@ model SalaryPayment {
   employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   currency Currency? @relation(fields: [currencyId], references: [id])
   division Division? @relation(fields: [divisionId], references: [id])
+  branch   Branch?   @relation(fields: [branchId], references: [id])
 
   @@unique([employeeId, month])
 }
@@ -2516,4 +2596,363 @@ model SalesBudget {
   carrierOrg Organization? @relation("SalesBudgetCarrier", fields: [carrierOrgId], references: [id])
   clientOrg  Organization? @relation("SalesBudgetClient", fields: [clientOrgId], references: [id])
   createdBy  User?         @relation("SalesBudgetCreatedBy", fields: [createdById], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Masters-page gap-closure pass (09-Dec-2026) — 11 tiles confirmed missing
+// from the Masters list vs. the live fresacloud.com reference (37 total
+// masters). 5 are real tier-1 simple/flat masters added here; Address
+// Search/Contacts Search are read-only cross-entity views over existing
+// Organization child data (no new model needed); Favorites/Tracking Users
+// get minimal dedicated models; Custom Report Master stays an empty
+// placeholder (role-gated/empty for every login tried live); Notifications
+// reuses the existing NotificationLog model.
+// ---------------------------------------------------------------------------
+
+model ActivityMaster {
+  id         String  @id @default(cuid())
+  companyId  String
+  code       String
+  name       String
+  type       String? @default("Container")
+  status     Status  @default(ACTIVE)
+  department String?
+  remarks    String?
+
+  organizationId     String?
+  previousActivityId String?
+  nextActivityId     String?
+
+  company          Company          @relation(fields: [companyId], references: [id])
+  organization     Organization?    @relation(fields: [organizationId], references: [id])
+  previousActivity ActivityMaster?  @relation("ActivityPrevNext", fields: [previousActivityId], references: [id])
+  nextActivity     ActivityMaster?  @relation("ActivityNextPrev", fields: [nextActivityId], references: [id])
+  previousOf       ActivityMaster[] @relation("ActivityNextPrev")
+  nextOf           ActivityMaster[] @relation("ActivityPrevNext")
+
+  @@unique([companyId, code])
+}
+
+enum ContainerLeaseOwnType {
+  LEASE
+  OWN
+}
+
+model ContainerInventory {
+  id                  String                @id @default(cuid())
+  companyId           String
+  status              Status                @default(ACTIVE)
+  containerNo         String
+  containerTypeId     String
+  containerStatus     String
+  leaseOwnType        ContainerLeaseOwnType @default(LEASE)
+  leaseOrganizationId String?
+  purchaseDate        DateTime?
+  onHireDate          DateTime?
+  onHireLocation      String?
+  offHireDate         DateTime?
+  offHireLocation     String?
+  leaseAmount         Decimal?              @db.Decimal(12, 2)
+  currencyId          String?
+  stickerCompleted    Boolean               @default(false)
+  tareWeightKg        Decimal?              @db.Decimal(10, 2)
+  remarks             String?
+
+  company           Company       @relation(fields: [companyId], references: [id])
+  containerType     ContainerType @relation(fields: [containerTypeId], references: [id])
+  leaseOrganization Organization? @relation(fields: [leaseOrganizationId], references: [id])
+  currency          Currency?     @relation(fields: [currencyId], references: [id])
+
+  @@unique([companyId, containerNo])
+}
+
+model StorageSlab {
+  id                  String    @id @default(cuid())
+  companyId           String
+  status              Status    @default(ACTIVE)
+  branchId            String?
+  department          String?
+  organizationId      String?
+  effectiveDate       DateTime?
+  expiryDate          DateTime?
+  chargeMasterId      String
+  unit                String?
+  containerUnit       String?
+  saleCurrencyId      String?
+  fromDay             Int?
+  toDay               Int?
+  saleRate            Decimal?  @db.Decimal(12, 2)
+  saleMinimum         Decimal?  @db.Decimal(12, 2)
+  isRateFromBeginning Boolean   @default(false)
+  isStoragePerDay     Boolean   @default(false)
+  hsnType             String?
+  breakdownType       String?
+  volume              Decimal?  @db.Decimal(12, 2)
+  grossWeightTons     Decimal?  @db.Decimal(12, 2)
+  remarks             String?
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  chargeMaster ChargeMaster  @relation(fields: [chargeMasterId], references: [id])
+  saleCurrency Currency?     @relation(fields: [saleCurrencyId], references: [id])
+}
+
+model SalesCallActivity {
+  id          String   @id @default(cuid())
+  companyId   String
+  displayName String
+  status      Status   @default(ACTIVE)
+  returnValue String?
+  createdAt   DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+}
+
+model PortClauseMap {
+  id        String  @id @default(cuid())
+  companyId String
+  status    Status  @default(ACTIVE)
+  clauseId  String
+  portId    String
+  remarks   String?
+
+  company Company      @relation(fields: [companyId], references: [id])
+  clause  ClauseMaster @relation(fields: [clauseId], references: [id])
+  port    Location     @relation(fields: [portId], references: [id])
+
+  @@unique([companyId, clauseId, portId])
+}
+
+// Masters "Favorites" — per-user saved-page bookmarks (Fresa's "Bookmark
+// List"), not business master data, but kept for 1:1 tile parity.
+model Bookmark {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  name      String
+  url       String
+  tags      String?
+  remarks   String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+}
+
+// Masters "Tracking Users" — a lightweight, Masters-scoped user list
+// (Profile tab only; Fresa's real screen also has Localization/Change
+// Password/Role/Rights/Restrictions/IP Address tabs, which duplicate the
+// Administrator -> Users/Roles screens already built in this clone).
+model TrackingUser {
+  id          String    @id @default(cuid())
+  companyId   String
+  userName    String
+  displayName String
+  firstName   String?
+  middleName  String?
+  lastName    String?
+  dateOfBirth DateTime?
+  website     String?
+  status      Status    @default(ACTIVE)
+  homePageNo  String?
+  aboutUser   String?
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, userName])
+}
+
+// ---------------------------------------------------------------------------
+// Customer Service gap-closure (09-Dec-2026) — Sailing Schedule and
+// Warehouse Dock Schedule Report are the two CS main-screen items with no
+// existing Booking-backed equivalent; both are standalone entities in the
+// reference app (04-reference-field-inventory.md "Sailing Schedule" /
+// "Warehouse Dock Schedule Report").
+// ---------------------------------------------------------------------------
+
+model SailingSchedule {
+  id             String  @id @default(cuid())
+  companyId      String
+  vesselId       String?
+  voyageNo       String?
+  carrierOrgId   String?
+  carrierRefNo   String?
+  transitTime    String? @default("Ex 6 (in Days)")
+  categoryFcl    Boolean @default(false)
+  categoryLcl    Boolean @default(false)
+  categoryCoload Boolean @default(false)
+  status         Status  @default(ACTIVE)
+  remarks        String?
+  isPublishWeb   Boolean @default(false)
+
+  polId  String?
+  polEta DateTime?
+  polEtd DateTime?
+  cutoff DateTime?
+  podId  String?
+  podEta DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company    Company       @relation(fields: [companyId], references: [id])
+  vessel     Vessel?       @relation(fields: [vesselId], references: [id])
+  carrierOrg Organization? @relation(fields: [carrierOrgId], references: [id])
+  pol        Location?     @relation("SailingSchedulePol", fields: [polId], references: [id])
+  pod        Location?     @relation("SailingSchedulePod", fields: [podId], references: [id])
+}
+
+model DockSchedule {
+  id                   String   @id @default(cuid())
+  companyId            String
+  branchId             String
+  date                 DateTime
+  scheduleTime         String?
+  status               Status   @default(ACTIVE)
+  vehicleNo            String?
+  truckType            String?
+  containerNo          String?
+  refNo                String?
+  clientOrgId          String?
+  allocatedDock        String?
+  loadingUnloadingType String?
+  remarks              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company       @relation(fields: [companyId], references: [id])
+  branch    Branch        @relation(fields: [branchId], references: [id])
+  clientOrg Organization? @relation(fields: [clientOrgId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Reports - CS gap-closure (10-Dec-2026) — 04-reference-field-inventory.md
+// "Customer Service: Reports - CS (16 sub-reports)". R9's KPI milestones and
+// R11's customs-checkpoint columns have no existing home on Booking; R14/
+// R15's DSR columns are a distinct import-customs-clearance tracking sheet
+// not used anywhere else in the app — isolated into their own models rather
+// than bloating Booking with one-off fields 90% of other screens don't use.
+// ---------------------------------------------------------------------------
+
+// R9 "KPI Report for Shipment and Job" / R10 "KPI Status with Shipment and
+// Job details" — 23 milestone checkpoints (a filled date = completed) +
+// 2 free-text remarks fields, one row per Booking.
+model BookingKpi {
+  id        String @id @default(cuid())
+  bookingId String @unique
+
+  sendRoutingToAgent                 DateTime?
+  loadingStuffingStatusFollowed      DateTime?
+  draftsReceivedFromAgent            DateTime?
+  draftSentToConsigneeForApproval    DateTime?
+  draftApprovalReceivedFromConsignee DateTime?
+  draftConfirmedToAgent              DateTime?
+  checkVesselAtdSob                  DateTime?
+  firstUpdateToConsignee             DateTime?
+  preAlertDocsReceivedWithInvoice    DateTime?
+  checkArrivalStatusWithLocalCarrier DateTime?
+  secondUpdateToConsigneeWithObl     DateTime?
+  checkCfsNomination                 DateTime?
+  checkIgmToBeFiledVia               DateTime?
+  fileIgm                            DateTime?
+  checkHblMblTelexStatus             DateTime?
+  checkArrivalStatus                 DateTime?
+  confirmAta                         DateTime?
+  thirdUpdateToConsigneeWithIgm      DateTime?
+  getCarrierInvoiceForLocalCharges   DateTime?
+  generateInvoice                    DateTime?
+  issueDoEndorsement                 DateTime?
+  updateAgentForRelease              DateTime?
+  closeFile                          DateTime?
+  otherRemarks                       String?
+  remarks                            String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// R11 "Job and Shipment with KPI Details, Format 1" — customs-clearance
+// checkpoint columns distinct from the shipping KPIs above.
+model BookingCustoms {
+  id        String @id @default(cuid())
+  bookingId String @unique
+
+  manifestSent             Boolean?  @default(false)
+  atbOn                    DateTime?
+  icdCarryInDate           DateTime?
+  wharfagePaidDate         DateTime?
+  customsReleaseDate       DateTime?
+  portChargesGeneratedOn   DateTime?
+  borderCrossingDate       DateTime?
+  bondValidationDate       DateTime?
+  chemicalPermitDg         Boolean?  @default(false)
+  portClerk                String?
+  emptyContainerReturnDate DateTime?
+  truckTrailerNo           String?
+  tansadAssessedBy         String?
+  assessmentNo             String?
+  assessmentDate           DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// R14 "Shipment DSR Report" (Format2, 35 cols) / R15 "Shipment DSR Report
+// Format1" (62 cols, confirmed superset of R14) — one shared model, two
+// column projections.
+model ShipmentDsr {
+  id        String @id @default(cuid())
+  bookingId String @unique
+
+  customerRefNo   String?
+  currentStatus   String?
+  destinationText String?
+  borderPoint     String?
+  invoiceNumber   String?
+  totalPcs        Int?
+  packageType     String?
+  cargoDesc       String?
+  weight          Decimal? @db.Decimal(12, 2)
+  size            String?
+  lineName        String?
+
+  cargoAllocationReceivedDate         DateTime?
+  dischargeDate                       DateTime?
+  freeDaysEndDate                     DateTime?
+  releaseOrderDate                    DateTime?
+  doReceivedDate                      DateTime?
+  portChargesPaidDate                 DateTime?
+  truckCardsReceivedDate              DateTime?
+  t1RefDate                           DateTime?
+  loadingDate                         DateTime?
+  finalDestinationArrivalDate         DateTime?
+  cargoOffloadedDate                  DateTime?
+  truckTrailerNo                      String?
+  assessmentSentToClientDate          DateTime?
+  dutiesPaidDate                      DateTime?
+  dutiesReflectedInSystemDate         DateTime?
+  tbsInvoiceReceivedDate              DateTime?
+  tbsPaymentReflectedDate             DateTime?
+  assessmentReceivedDate              DateTime?
+  cargoTerminal                       String?
+  deliveryNote                        String?
+  wharfageReceivedDate                DateTime?
+  wharfagePaidDate                    DateTime?
+  shipmentType                        String?
+  declarationDate                     DateTime?
+  stuffingCompletedDate               DateTime?
+  loadingPermissionReceivedDate       DateTime?
+  portChargesInvoiceRequestDate       DateTime?
+  portChargesInvoiceReceivedDate      DateTime?
+  physicalVerificationLocalDate       DateTime?
+  portChargesReceivedDate             DateTime?
+  bondCancellationDate                DateTime?
+  storingOrderRequestDate             DateTime?
+  storingOrderReceiveDate             DateTime?
+  demurrageInvoiceRequestDate         DateTime?
+  demurrageInvoicePaidDate            DateTime?
+  emptyContainerReturnedOffloadedDate DateTime?
+  comments                            String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }

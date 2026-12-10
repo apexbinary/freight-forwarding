@@ -77,6 +77,30 @@ async function containerTypeOptions(): Promise<FieldOption[]> {
   return rows.map((c) => ({ value: c.id, label: `${c.isoCode} — ${c.name}` }));
 }
 
+async function clauseOptions(companyId: string | null): Promise<FieldOption[]> {
+  const rows = await prisma.clauseMaster.findMany({
+    where: companyId ? { companyId } : undefined,
+    orderBy: { name: "asc" },
+  });
+  return rows.map((c) => ({ value: c.id, label: c.name }));
+}
+
+async function chargeMasterOptions(companyId: string | null): Promise<FieldOption[]> {
+  const rows = await prisma.chargeMaster.findMany({
+    where: companyId ? { companyId } : undefined,
+    orderBy: { name: "asc" },
+  });
+  return rows.map((c) => ({ value: c.id, label: c.name }));
+}
+
+async function activityOptions(companyId: string | null): Promise<FieldOption[]> {
+  const rows = await prisma.activityMaster.findMany({
+    where: companyId ? { companyId } : undefined,
+    orderBy: { name: "asc" },
+  });
+  return rows.map((a) => ({ value: a.id, label: a.name }));
+}
+
 async function carrierOrgOptions(companyId: string | null): Promise<FieldOption[]> {
   const rows = await prisma.organization.findMany({
     where: { ...(companyId ? { companyId } : {}), categories: { some: { category: "CARRIER" } } },
@@ -722,6 +746,191 @@ export const MASTER_REGISTRY: Record<string, MasterDef> = {
   // Employee moved to a bespoke tabbed page (src/app/(app)/hr/employees) —
   // it's a full-tabbed master like Organization, not a fit for the generic
   // single-column modal. See EmployeeForm.tsx.
+
+  // 09-Dec-2026 Masters-page gap-closure — 5 tier-1 masters live-verified
+  // against fresacloud.com (Activity Master, Container Inventory, Storage
+  // Slab Master, Sales Call Activity, Port Clause Map).
+  activities: {
+    key: "activities",
+    label: "Activity",
+    pluralLabel: "Activity Master",
+    companyScoped: true,
+    columns: [
+      { key: "code", label: "Code" },
+      { key: "name", label: "Name" },
+      { key: "type", label: "Type" },
+      { key: "department", label: "Department" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async (companyId) => [
+      { name: "code", label: "Code", type: "text", required: true },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "type", label: "Type", type: "text" },
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "department", label: "Department", type: "select", options: DEPARTMENT_OPTIONS },
+      { name: "organizationId", label: "Organization", type: "select", options: await organizationOptions(companyId) },
+      { name: "previousActivityId", label: "Previous Activity", type: "select", options: await activityOptions(companyId) },
+      { name: "nextActivityId", label: "Next Activity", type: "select", options: await activityOptions(companyId) },
+      { name: "remarks", label: "Remarks", type: "text" },
+    ],
+    delegate: prisma.activityMaster,
+  },
+  "container-inventory": {
+    key: "container-inventory",
+    label: "Container Inventory",
+    pluralLabel: "Container Inventory",
+    companyScoped: true,
+    columns: [
+      { key: "containerNo", label: "Container No." },
+      { key: "containerTypeName", label: "Container Type" },
+      { key: "containerStatus", label: "Container Status" },
+      { key: "leaseOwnType", label: "Lease/Own Type" },
+      { key: "leaseOrgName", label: "Lease Organization" },
+      { key: "currencyCode", label: "Currency" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async (companyId) => [
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "containerNo", label: "Container No.", type: "text", required: true },
+      { name: "containerTypeId", label: "Container Type", type: "select", required: true, options: await containerTypeOptions() },
+      {
+        name: "containerStatus",
+        label: "Container Status",
+        type: "select",
+        required: true,
+        options: ["AVAILABLE", "ON LEASE", "ON HIRE", "OFF HIRE", "DAMAGED", "SOLD"].map((o) => ({ value: o, label: o })),
+      },
+      {
+        name: "leaseOwnType",
+        label: "Lease Own Type",
+        type: "select",
+        required: true,
+        options: [
+          { value: "LEASE", label: "Lease" },
+          { value: "OWN", label: "Own" },
+        ],
+      },
+      { name: "leaseOrganizationId", label: "Lease Organization", type: "select", options: await organizationOptions(companyId) },
+      { name: "purchaseDate", label: "Purchase Date", type: "date" },
+      { name: "onHireDate", label: "On Hire Date", type: "date" },
+      { name: "onHireLocation", label: "On Hire Location", type: "text" },
+      { name: "offHireDate", label: "Off Hire Date", type: "date" },
+      { name: "offHireLocation", label: "Off Hire Location", type: "text" },
+      { name: "leaseAmount", label: "Lease Amount", type: "decimal" },
+      { name: "currencyId", label: "Currency", type: "select", options: await currencyOptions() },
+      { name: "stickerCompleted", label: "Sticker Completed", type: "checkbox" },
+      { name: "tareWeightKg", label: "Tare Weight (KGS)", type: "decimal" },
+      { name: "remarks", label: "Remarks", type: "text" },
+    ],
+    delegate: prisma.containerInventory,
+  },
+  "storage-slabs": {
+    key: "storage-slabs",
+    label: "Storage Slab",
+    pluralLabel: "Storage Slab Master",
+    companyScoped: true,
+    columns: [
+      { key: "chargeDescriptionName", label: "Charge Description" },
+      { key: "branchName", label: "Branch" },
+      { key: "organizationName", label: "Organization" },
+      { key: "fromDay", label: "From (Day)" },
+      { key: "toDay", label: "To (Day)" },
+      { key: "saleRate", label: "Sale Rate" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async (companyId) => [
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "branchId", label: "Branch", type: "select", options: await branchOptions(companyId) },
+      { name: "department", label: "Department", type: "select", options: DEPARTMENT_OPTIONS },
+      { name: "organizationId", label: "Organization / CFS / Carrier", type: "select", options: await organizationOptions(companyId) },
+      { name: "effectiveDate", label: "Effective Date", type: "date" },
+      { name: "expiryDate", label: "Expiry Date", type: "date" },
+      { name: "chargeMasterId", label: "Charge Description", type: "select", required: true, options: await chargeMasterOptions(companyId) },
+      { name: "unit", label: "Unit", type: "text" },
+      { name: "containerUnit", label: "Container Unit", type: "text" },
+      { name: "saleCurrencyId", label: "Sale Currency", type: "select", options: await currencyOptions() },
+      { name: "fromDay", label: "From (Day)", type: "number" },
+      { name: "toDay", label: "To (Day)", type: "number" },
+      { name: "saleRate", label: "Sale Rate", type: "decimal" },
+      { name: "saleMinimum", label: "Sale Minimum", type: "decimal" },
+      { name: "isRateFromBeginning", label: "Is Rate From Beginning", type: "checkbox" },
+      { name: "isStoragePerDay", label: "Is Storage Per Day", type: "checkbox" },
+      { name: "hsnType", label: "Hsn Type", type: "text" },
+      {
+        name: "breakdownType",
+        label: "Breakdown Type",
+        type: "select",
+        options: [
+          { value: "SLAB", label: "Slab" },
+          { value: "FLAT", label: "Flat" },
+        ],
+      },
+      { name: "volume", label: "Volume", type: "decimal" },
+      { name: "grossWeightTons", label: "Gross Weight (Tons)", type: "decimal" },
+      { name: "remarks", label: "Remarks", type: "text" },
+    ],
+    delegate: prisma.storageSlab,
+  },
+  "sales-call-activities": {
+    key: "sales-call-activities",
+    label: "Sales Call Activity",
+    pluralLabel: "Sales Call Activity",
+    companyScoped: true,
+    moduleCode: "SALES",
+    columns: [
+      { key: "displayName", label: "Display Name" },
+      { key: "status", label: "Status" },
+      { key: "returnValue", label: "Return Value" },
+    ],
+    buildFields: async () => [
+      { name: "displayName", label: "Display Name", type: "text", required: true },
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "returnValue", label: "Return Value", type: "text" },
+    ],
+    delegate: prisma.salesCallActivity,
+  },
+  "port-clause-maps": {
+    key: "port-clause-maps",
+    label: "Port Clause Map",
+    pluralLabel: "Port Clause Map",
+    companyScoped: true,
+    columns: [
+      { key: "portName", label: "Port" },
+      { key: "clauseName", label: "Clause" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async (companyId) => [
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "clauseId", label: "Clause", type: "select", required: true, options: await clauseOptions(companyId) },
+      { name: "portId", label: "Port Code", type: "select", required: true, options: await locationOptions() },
+      { name: "remarks", label: "Remarks", type: "text" },
+    ],
+    delegate: prisma.portClauseMap,
+  },
+  "tracking-users": {
+    key: "tracking-users",
+    label: "Tracking User",
+    pluralLabel: "Tracking Users",
+    companyScoped: true,
+    columns: [
+      { key: "userName", label: "User Name" },
+      { key: "displayName", label: "Display Name" },
+      { key: "status", label: "Status" },
+    ],
+    buildFields: async () => [
+      { name: "userName", label: "User Name", type: "text", required: true },
+      { name: "displayName", label: "Display Name", type: "text", required: true },
+      { name: "firstName", label: "First Name", type: "text" },
+      { name: "middleName", label: "Middle Name", type: "text" },
+      { name: "lastName", label: "Last Name", type: "text" },
+      { name: "dateOfBirth", label: "Date of Birth", type: "date" },
+      { name: "website", label: "Website", type: "text" },
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS },
+      { name: "homePageNo", label: "Home Page No", type: "text" },
+      { name: "aboutUser", label: "About User", type: "text" },
+    ],
+    delegate: prisma.trackingUser,
+  },
 };
 
 export function getMasterDef(key: string): MasterDef | undefined {

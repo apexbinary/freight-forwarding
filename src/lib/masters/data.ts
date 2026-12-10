@@ -242,6 +242,89 @@ export async function listMasterRows(key: string, companyId: string, status?: St
         remarks: r.remarks ?? null,
       }));
     }
+    case "activities": {
+      const rows = await prisma.activityMaster.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { name: "asc" },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        type: r.type ?? null,
+        department: r.department ?? null,
+        status: r.status,
+      }));
+    }
+    case "container-inventory": {
+      const rows = await prisma.containerInventory.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        include: { containerType: true, leaseOrganization: true, currency: true },
+        orderBy: { containerNo: "asc" },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        containerNo: r.containerNo,
+        containerTypeName: r.containerType.isoCode,
+        containerStatus: r.containerStatus,
+        leaseOwnType: r.leaseOwnType,
+        leaseOrgName: r.leaseOrganization?.name ?? null,
+        currencyCode: r.currency?.code ?? null,
+        status: r.status,
+      }));
+    }
+    case "storage-slabs": {
+      const rows = await prisma.storageSlab.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        include: { chargeMaster: true, branch: true, organization: true },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        chargeDescriptionName: r.chargeMaster.name,
+        branchName: r.branch?.name ?? null,
+        organizationName: r.organization?.name ?? null,
+        fromDay: r.fromDay ?? null,
+        toDay: r.toDay ?? null,
+        saleRate: r.saleRate?.toString() ?? null,
+        status: r.status,
+      }));
+    }
+    case "sales-call-activities": {
+      const rows = await prisma.salesCallActivity.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { createdAt: "asc" },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        displayName: r.displayName,
+        status: r.status,
+        returnValue: r.returnValue ?? null,
+      }));
+    }
+    case "port-clause-maps": {
+      const rows = await prisma.portClauseMap.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        include: { clause: true, port: true },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        portName: `${r.port.code} — ${r.port.name}`,
+        clauseName: r.clause.name,
+        status: r.status,
+      }));
+    }
+    case "tracking-users": {
+      const rows = await prisma.trackingUser.findMany({
+        where: { companyId, ...(status ? { status } : {}) },
+        orderBy: { displayName: "asc" },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        userName: r.userName,
+        displayName: r.displayName,
+        status: r.status,
+      }));
+    }
     default:
       return [];
   }
@@ -397,6 +480,53 @@ export async function listMasterRawRecords(
           saleMin: r.saleMin?.toString() ?? null,
           saleMax: r.saleMax?.toString() ?? null,
         };
+      break;
+    }
+    case "activities": {
+      const rows = await prisma.activityMaster.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "container-inventory": {
+      const rows = await prisma.containerInventory.findMany({ where: { companyId } });
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          purchaseDate: fmtDate(r.purchaseDate),
+          onHireDate: fmtDate(r.onHireDate),
+          offHireDate: fmtDate(r.offHireDate),
+          leaseAmount: r.leaseAmount?.toString() ?? null,
+          tareWeightKg: r.tareWeightKg?.toString() ?? null,
+        };
+      break;
+    }
+    case "storage-slabs": {
+      const rows = await prisma.storageSlab.findMany({ where: { companyId } });
+      for (const r of rows)
+        out[r.id] = {
+          ...r,
+          effectiveDate: fmtDate(r.effectiveDate),
+          expiryDate: fmtDate(r.expiryDate),
+          saleRate: r.saleRate?.toString() ?? null,
+          saleMinimum: r.saleMinimum?.toString() ?? null,
+          volume: r.volume?.toString() ?? null,
+          grossWeightTons: r.grossWeightTons?.toString() ?? null,
+        };
+      break;
+    }
+    case "sales-call-activities": {
+      const rows = await prisma.salesCallActivity.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "port-clause-maps": {
+      const rows = await prisma.portClauseMap.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r };
+      break;
+    }
+    case "tracking-users": {
+      const rows = await prisma.trackingUser.findMany({ where: { companyId } });
+      for (const r of rows) out[r.id] = { ...r, dateOfBirth: fmtDate(r.dateOfBirth) };
       break;
     }
   }

@@ -33,12 +33,44 @@ export default function MastersHomePage() {
       description: "Maintain all the job & shipment related documents.",
       icon: "file-text" as const,
     },
+    {
+      href: "/masters/address-search",
+      title: "Address Search",
+      description: "Maintain address details for all the master address.",
+      icon: "map" as const,
+    },
+    {
+      href: "/masters/contacts-search",
+      title: "Contacts Search",
+      description: "Maintain contacts details for all the masters.",
+      icon: "book-user" as const,
+    },
+    {
+      href: "/masters/favorites",
+      title: "Favorites",
+      description: "Favorites maintains the user's bookmarks.",
+      icon: "search" as const,
+    },
+    {
+      href: "/masters/notifications",
+      title: "Notifications",
+      description: "Maintain notification messages between team members.",
+      icon: "headset" as const,
+    },
+    {
+      href: "/masters/custom-report-master",
+      title: "Custom Report Master",
+      description: "Maintain custom report alignment and column details.",
+      icon: "bar-chart" as const,
+    },
   ];
+
+  const sortedItems = [...items].sort((a, b) => a.title.localeCompare(b.title));
 
   return (
     <div>
       <h1 className="mb-4 text-lg font-semibold text-text">Masters</h1>
-      <ModuleCards items={items} />
+      <ModuleCards items={sortedItems} />
     </div>
   );
 }
