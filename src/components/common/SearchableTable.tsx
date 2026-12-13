@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 export type SearchableColumn = {
   key: string;
@@ -34,6 +35,18 @@ export function SearchableTable({
   footer,
 }: Props) {
   const [query, setQuery] = useState("");
+  const router = useRouter();
+
+  // Rows aren't told their detail href explicitly — instead, whichever cell
+  // already renders a <Link> (e.g. the enquiry/job/voucher no. column) is
+  // reused as the row's destination, so clicking anywhere in the row behaves
+  // like clicking that link, without every call site having to repeat its href.
+  function handleRowClick(e: React.MouseEvent<HTMLTableRowElement>) {
+    const target = e.target as HTMLElement;
+    if (target.closest("a, button, input, select, textarea, [role='button']")) return;
+    const link = e.currentTarget.querySelector("a[href]") as HTMLAnchorElement | null;
+    if (link) router.push(link.getAttribute("href")!);
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -85,7 +98,11 @@ export function SearchableTable({
               </tr>
             )}
             {filtered.map((row) => (
-              <tr key={row.key} className="border-t border-border-soft hover:bg-bg-1">
+              <tr
+                key={row.key}
+                onClick={handleRowClick}
+                className="border-t border-border-soft hover:bg-bg-1 has-[a]:cursor-pointer"
+              >
                 {columns.map((c) => (
                   <td
                     key={c.key}
