@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { BookOpen, Search, HelpCircle, UserCircle, LogOut } from "lucide-react";
+import { BookOpen, HelpCircle, UserCircle, LogOut } from "lucide-react";
 import { logoutAction } from "@/app/(app)/actions";
 import type { SessionContext } from "@/lib/auth";
 import { getRecentNotifications } from "@/lib/notifications";
 import { NotificationBell } from "@/components/NotificationBell";
+import { GlobalSearch } from "@/components/GlobalSearch";
 
 export async function TopBar({ session }: { session: SessionContext }) {
   const { items, total } = await getRecentNotifications(session.companyId);
@@ -25,15 +26,7 @@ export async function TopBar({ session }: { session: SessionContext }) {
           <BookOpen size={16} />
           <span className="hidden md:inline">Blog</span>
         </a>
-        <span className="hidden items-center gap-1.5 lg:flex" title="Search is not wired up in this clone">
-          <Search size={16} />
-          <input
-            type="text"
-            disabled
-            placeholder="Search"
-            className="h-7 w-32 cursor-not-allowed rounded-md border border-border bg-bg-0 px-2 text-xs"
-          />
-        </span>
+        <GlobalSearch />
         <span className="flex items-center gap-1" title={session.branchName}>
           <UserCircle size={16} />
           {session.displayName}
