@@ -7,12 +7,14 @@ export function DetailHeader({
   backHref,
   editSlot,
   status,
+  showBackLink = true,
 }: {
   title: string;
   subtitle?: string;
   backHref: string;
   editSlot?: ReactNode;
   status?: string;
+  showBackLink?: boolean;
 }) {
   const statusColor =
     status === "ACTIVE" ? "text-success" : status === "BLOCK" ? "text-danger" : "text-warning";
@@ -20,9 +22,11 @@ export function DetailHeader({
   return (
     <div className="mb-4 flex items-start justify-between">
       <div>
-        <Link href={backHref} className="text-sm text-text-dim hover:text-text">
-          ← Back
-        </Link>
+        {showBackLink && (
+          <Link href={backHref} className="text-sm text-text-dim hover:text-text">
+            ← Back
+          </Link>
+        )}
         <h1 className="mt-1 text-lg font-semibold text-text">{title}</h1>
         {subtitle && <p className="text-sm text-text-dim">{subtitle}</p>}
       </div>

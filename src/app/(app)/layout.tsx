@@ -3,7 +3,13 @@ import { getSession } from "@/lib/auth";
 import { TopBar } from "@/components/TopBar";
 import { LeftNav } from "@/components/LeftNav";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({
+  children,
+  modal,
+}: {
+  children: React.ReactNode;
+  modal: React.ReactNode;
+}) {
   const session = await getSession();
   if (!session) redirect("/login");
 
@@ -19,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex-1 bg-amber-600 px-4 py-2 text-center">{new Date().toLocaleString()} Asia/Kolkata</div>
         <div className="flex-1 bg-rose-700 px-4 py-2 text-right">Powered by Freight Forwarding ERP</div>
       </footer>
+      {modal}
     </div>
   );
 }
