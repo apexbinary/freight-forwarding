@@ -86,28 +86,41 @@ export default async function EnquiriesListPage({
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
 
-  const [branches, clients, allOrganizations, locations, users, containerTypes, vessels, voyages, chargeMasters, currencies] = await Promise.all([
-    prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
-    prisma.organization.findMany({
-      where: { companyId: session.companyId, categories: { some: { category: "CLIENT" } } },
-      orderBy: { name: "asc" },
-    }),
-    prisma.organization.findMany({
-      where: { companyId: session.companyId },
-      include: { addresses: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
-    prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
-    prisma.containerType.findMany({ orderBy: { isoCode: "asc" } }),
-    prisma.vessel.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
-    prisma.voyage.findMany({ include: { vessel: true }, orderBy: { voyageNo: "asc" } }),
-    prisma.chargeMaster.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
-    prisma.currency.findMany({ orderBy: { code: "asc" } }),
-  ]);
+  const [branches, clients, shippers, consignees, airlines, carriers, locations, users, containerTypes, vessels, voyages, chargeMasters, currencies] =
+    await Promise.all([
+      prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+      prisma.organization.findMany({
+        where: { companyId: session.companyId, categories: { some: { category: "CLIENT" } } },
+        include: { addresses: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.organization.findMany({
+        where: { companyId: session.companyId, categories: { some: { category: "SHIPPER" } } },
+        orderBy: { name: "asc" },
+      }),
+      prisma.organization.findMany({
+        where: { companyId: session.companyId, categories: { some: { category: "CONSIGNEE" } } },
+        orderBy: { name: "asc" },
+      }),
+      prisma.organization.findMany({
+        where: { companyId: session.companyId, categories: { some: { category: "AIRLINE" } } },
+        orderBy: { name: "asc" },
+      }),
+      prisma.organization.findMany({
+        where: { companyId: session.companyId, categories: { some: { category: "CARRIER" } } },
+        orderBy: { name: "asc" },
+      }),
+      prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+      prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
+      prisma.containerType.findMany({ orderBy: { isoCode: "asc" } }),
+      prisma.vessel.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+      prisma.voyage.findMany({ include: { vessel: true }, orderBy: { voyageNo: "asc" } }),
+      prisma.chargeMaster.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+      prisma.currency.findMany({ orderBy: { code: "asc" } }),
+    ]);
 
   const organizationAddresses: Record<string, { value: string; label: string }[]> = {};
-  for (const org of allOrganizations) {
+  for (const org of clients) {
     organizationAddresses[org.id] = org.addresses.map((a) => ({
       value: a.id,
       label: [a.type, a.line1].filter(Boolean).join(" / ") || a.type,
@@ -165,8 +178,8 @@ export default async function EnquiriesListPage({
 
   const fields: FilterFieldDef[] = [
     { type: "select", name: "dateField", label: "Date Range", options: DATE_FIELD_OPTIONS },
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "branchId", label: "Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
     { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },
     { type: "select", name: "salesPersonId", label: "Sales Person", options: users.map((u) => ({ value: u.id, label: u.displayName })) },
@@ -245,7 +258,11 @@ export default async function EnquiriesListPage({
         <EnquiryWizardModal
           action={createEnquiryWizard}
           branches={branches.map((b) => ({ value: b.id, label: b.name }))}
-          organizations={allOrganizations.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          clientOrgs={clients.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          shipperOrgs={shippers.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          consigneeOrgs={consignees.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          airlineOrgs={airlines.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
+          carrierOrgs={carriers.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
           organizationAddresses={organizationAddresses}
           locations={locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))}
           users={users.map((u) => ({ value: u.id, label: u.displayName }))}

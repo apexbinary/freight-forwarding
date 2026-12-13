@@ -113,8 +113,8 @@ export default async function AllShipmentSummaryPage({ searchParams }: { searchP
   });
 
   const filterFields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From (Job/GL Date)" },
-    { type: "text", name: "to", label: "To" },
+    { type: "date", name: "from", label: "From (Job/GL Date)" },
+    { type: "date", name: "to", label: "To" },
     { type: "select", name: "branchId", label: "Created Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
     { type: "select", name: "clientOrgId", label: "Client", options: organizations.map((o) => ({ value: o.id, label: o.name })) },
     { type: "select", name: "salesPersonId", label: "Sales Person", options: users.map((u) => ({ value: u.id, label: u.displayName })) },

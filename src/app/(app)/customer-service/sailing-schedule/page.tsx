@@ -59,8 +59,8 @@ export default async function SailingSchedulePage({
   const canCreate = hasPermission(session, "CUSTOMER_SERVICE", "create");
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "etdFrom", label: "ETD From Date" },
-    { type: "text", name: "etdTo", label: "ETD To Date" },
+    { type: "date", name: "etdFrom", label: "ETD From Date" },
+    { type: "date", name: "etdTo", label: "ETD To Date" },
     { type: "select", name: "carrierOrgId", label: "Carrier", options: carriers.map((c) => ({ value: c.id, label: c.name })) },
     { type: "select", name: "vesselId", label: "Vessel Name", options: vessels.map((v) => ({ value: v.id, label: v.name })) },
     { type: "text", name: "voyageNo", label: "Sailing No." },

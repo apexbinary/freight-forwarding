@@ -466,6 +466,18 @@ async function main() {
       phone: "+65 6555 0200", email: "sg.bookings@msc.example",
     },
     {
+      code: "EMIRATES", name: "Emirates SkyCargo", primaryType: "Airline", categories: ["AIRLINE"],
+      country: AE, city: "Dubai", line1: "Emirates Group HQ, Airport Road, Garhoud",
+      contacts: [{ name: "Fatima Al Zaabi", designation: "Cargo Sales Manager", email: "fatima.alzaabi@emiratesskycargo.example", mobile: "+971 50 445 6677", isPrimary: true }],
+      phone: "+971 4 214 4444", email: "cargo.dxb@emiratesskycargo.example",
+    },
+    {
+      code: "SIACARGO", name: "Singapore Airlines Cargo", primaryType: "Airline", categories: ["AIRLINE"],
+      country: SG, city: "Singapore", line1: "Airline House, 25 Airline Road",
+      contacts: [{ name: "Wei Ling Tan", designation: "Cargo Sales Manager", email: "weiling.tan@siacargo.example", mobile: "+65 6555 0330", isPrimary: true }],
+      phone: "+65 6555 0300", email: "cargo.sin@siacargo.example",
+    },
+    {
       code: "LOTUS", name: "Lotus Clearing & Forwarding Agency", primaryType: "Customs House Agent", categories: ["CLEARING_AGENT"],
       country: IN, city: "Mumbai", line1: "203, Shipping House, Ballard Estate", pinCode: "400001", gstin: "27AADFL4455M1Z8",
       contacts: [{ name: "Ramesh Pillai", designation: "Proprietor", email: "ramesh.pillai@lotuscha.example", mobile: "+91 98200 44556", isPrimary: true }],
@@ -959,9 +971,9 @@ async function main() {
   // -------------------------------------------------------------------------
   const partySeed: { booking: string; type: "SHIPPER" | "CONSIGNEE" | "NOTIFY1" | "AGENT" | "CHA" | "TRANSPORTER" | "CARRIER" | "ORIGIN_AGENT" | "DESTINATION_AGENT"; org: string }[] = [
     { booking: "B1", type: "SHIPPER", org: "ACME" }, { booking: "B1", type: "CONSIGNEE", org: "BLUEWAVE" }, { booking: "B1", type: "DESTINATION_AGENT", org: "GULFSHIP" },
-    { booking: "B2", type: "SHIPPER", org: "OMIND" }, { booking: "B2", type: "CONSIGNEE", org: "ALNOOR" }, { booking: "B2", type: "CHA", org: "LOTUS" },
+    { booking: "B2", type: "SHIPPER", org: "OMIND" }, { booking: "B2", type: "CONSIGNEE", org: "ALNOOR" }, { booking: "B2", type: "CHA", org: "LOTUS" }, { booking: "B2", type: "ORIGIN_AGENT", org: "GULFSHIP" },
     { booking: "B3", type: "SHIPPER", org: "SILKROAD" }, { booking: "B3", type: "CONSIGNEE", org: "BLUEWAVE" }, { booking: "B3", type: "DESTINATION_AGENT", org: "GULFSHIP" },
-    { booking: "B4", type: "SHIPPER", org: "SILKROAD" }, { booking: "B4", type: "CONSIGNEE", org: "PACRIM" },
+    { booking: "B4", type: "SHIPPER", org: "SILKROAD" }, { booking: "B4", type: "CONSIGNEE", org: "PACRIM" }, { booking: "B4", type: "ORIGIN_AGENT", org: "GULFSHIP" },
     { booking: "B5", type: "SHIPPER", org: "ZENITH" }, { booking: "B5", type: "CONSIGNEE", org: "PACRIM" },
     { booking: "B6", type: "SHIPPER", org: "SILKROAD" }, { booking: "B6", type: "CONSIGNEE", org: "ALNOOR" },
     { booking: "B7", type: "SHIPPER", org: "ACME" }, { booking: "B7", type: "CONSIGNEE", org: "ALNOOR" },

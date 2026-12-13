@@ -42,8 +42,8 @@ export default async function ClientFollowupPage({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },
     { type: "text", name: "shipmentNo", label: "Shipment No" },
   ];

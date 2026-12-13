@@ -76,8 +76,8 @@ export default async function OperationDashboardPage({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "branchId", label: "Created Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
     { type: "select", name: "department", label: "Department", options: DEPARTMENT_OPTIONS },
     { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },

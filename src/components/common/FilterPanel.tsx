@@ -2,7 +2,8 @@ import { DATE_PRESETS, DATE_PRESET_LABELS, type DatePreset } from "@/lib/filters
 
 export type FilterFieldDef =
   | { type: "select"; name: string; label: string; options: { value: string; label: string }[] }
-  | { type: "text"; name: string; label: string; placeholder?: string };
+  | { type: "text"; name: string; label: string; placeholder?: string }
+  | { type: "date"; name: string; label: string };
 
 type Props = {
   fields: FilterFieldDef[];
@@ -57,6 +58,8 @@ export function FilterPanel({ fields, values, dateLabel = "Date Range", showDate
                 </option>
               ))}
             </select>
+          ) : f.type === "date" ? (
+            <input type="date" name={f.name} defaultValue={values[f.name] ?? ""} className="w-40" />
           ) : (
             <input
               type="text"

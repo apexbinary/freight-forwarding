@@ -67,8 +67,8 @@ export default async function ManagementDashboardPage({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "department", label: "Department", options: DEPARTMENTS.map((d) => ({ value: d, label: d.replaceAll("_", " ") })) },
     { type: "select", name: "branchId", label: "Branch", options: branches.map((b) => ({ value: b.id, label: b.name })) },
   ];

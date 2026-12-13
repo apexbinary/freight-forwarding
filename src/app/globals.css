@@ -63,3 +63,7 @@ input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
+
+button:not(:disabled), [role="button"]:not(:disabled) {
+  cursor: pointer;
+}

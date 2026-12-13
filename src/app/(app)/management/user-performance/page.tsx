@@ -75,8 +75,8 @@ export default async function UserWisePerformancePage({
   const callSheetsByUser = new Map(callSheets.map((r) => [r.salesPersonId, r._count._all]));
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
   ];
 
   const rows: SearchableRow[] = users.map((u) => ({

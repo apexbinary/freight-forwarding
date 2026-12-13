@@ -50,8 +50,8 @@ export default async function PendingArrivalPage({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date (ETA)" },
-    { type: "text", name: "to", label: "To Date (ETA)" },
+    { type: "date", name: "from", label: "From Date (ETA)" },
+    { type: "date", name: "to", label: "To Date (ETA)" },
     { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },
     { type: "text", name: "jobNo", label: "Job No" },
     { type: "text", name: "shipmentNo", label: "Shipment No" },

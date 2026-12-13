@@ -46,8 +46,8 @@ export default async function ConsolReportPage({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "agentOrgId", label: "Agent", options: agents.map((a) => ({ value: a.id, label: a.name })) },
     { type: "text", name: "jobNo", label: "Job No." },
     { type: "text", name: "shipmentNo", label: "Shipment No." },

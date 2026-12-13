@@ -61,8 +61,8 @@ export default async function SalespersonJobProfitabilityPage({
 
   const fields: FilterFieldDef[] = [
     { type: "select", name: "dateField", label: "Date Range", options: DATE_FIELD_OPTIONS },
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "salesPersonId", label: "Salesperson", options: users.map((u) => ({ value: u.id, label: u.displayName })) },
   ];
 

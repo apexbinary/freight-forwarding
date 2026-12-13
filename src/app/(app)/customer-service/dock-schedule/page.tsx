@@ -56,8 +56,8 @@ export default async function DockSchedulePage({
   const defaultBranch = branches.find((b) => b.name.toUpperCase().includes("MUMBAI")) ?? branches[0];
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "clientOrgId", label: "Client", options: clients.map((c) => ({ value: c.id, label: c.name })) },
     { type: "text", name: "vehicleNo", label: "Vehicle No" },
     { type: "text", name: "containerNo", label: "Container No." },

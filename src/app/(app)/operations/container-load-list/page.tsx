@@ -117,8 +117,8 @@ export default async function ContainerLoadListPage({
   const jobs = await loadJobs(where);
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "select", name: "department", label: "Department", options: DEPARTMENT_OPTIONS },
     { type: "select", name: "status", label: "Status", options: STATUS_OPTIONS },
     { type: "select", name: "polId", label: "POL", options: locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` })) },

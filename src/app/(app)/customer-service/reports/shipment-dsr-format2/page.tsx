@@ -46,8 +46,8 @@ export default async function ShipmentDsrFormat2Page({
   });
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "From Date" },
-    { type: "text", name: "to", label: "To Date" },
+    { type: "date", name: "from", label: "From Date" },
+    { type: "date", name: "to", label: "To Date" },
     { type: "text", name: "hblNo", label: "BL No." },
     { type: "text", name: "shipmentNo", label: "Shipment No." },
   ];

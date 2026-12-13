@@ -103,7 +103,11 @@ const EMPTY: FormState = {
 export function EnquiryWizardModal({
   action,
   branches,
-  organizations,
+  clientOrgs,
+  shipperOrgs,
+  consigneeOrgs,
+  airlineOrgs,
+  carrierOrgs,
   organizationAddresses,
   locations,
   users,
@@ -115,7 +119,11 @@ export function EnquiryWizardModal({
 }: {
   action: (formData: FormData) => Promise<{ error?: string } | void>;
   branches: Option[];
-  organizations: Option[];
+  clientOrgs: Option[];
+  shipperOrgs: Option[];
+  consigneeOrgs: Option[];
+  airlineOrgs: Option[];
+  carrierOrgs: Option[];
   organizationAddresses: Record<string, Option[]>;
   locations: Option[];
   users: Option[];
@@ -195,7 +203,7 @@ export function EnquiryWizardModal({
     });
   }
 
-  const orgLabel = (id: string) => organizations.find((o) => o.value === id)?.label ?? "—";
+  const orgLabel = (id: string) => clientOrgs.find((o) => o.value === id)?.label ?? "—";
   const locLabel = (id: string) => locations.find((l) => l.value === id)?.label ?? "—";
   const userLabel = (id: string) => users.find((u) => u.value === id)?.label ?? "—";
 
@@ -260,7 +268,7 @@ export function EnquiryWizardModal({
               <Field label="Client" required>
                 <select value={form.clientOrgId} onChange={(e) => set("clientOrgId", e.target.value)}>
                   <option value="">Select…</option>
-                  {organizations.map((o) => (
+                  {clientOrgs.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
@@ -268,7 +276,7 @@ export function EnquiryWizardModal({
               <Field label="Shipper">
                 <select value={form.shipperOrgId} onChange={(e) => set("shipperOrgId", e.target.value)}>
                   <option value="">—</option>
-                  {organizations.map((o) => (
+                  {shipperOrgs.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
@@ -276,7 +284,7 @@ export function EnquiryWizardModal({
               <Field label="Consignee">
                 <select value={form.consigneeOrgId} onChange={(e) => set("consigneeOrgId", e.target.value)}>
                   <option value="">—</option>
-                  {organizations.map((o) => (
+                  {consigneeOrgs.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
@@ -377,7 +385,7 @@ export function EnquiryWizardModal({
                   <Field label="Airline">
                     <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
                       <option value="">—</option>
-                      {organizations.map((o) => (
+                      {airlineOrgs.map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
@@ -394,7 +402,7 @@ export function EnquiryWizardModal({
                   <Field label="Carrier">
                     <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
                       <option value="">—</option>
-                      {organizations.map((o) => (
+                      {carrierOrgs.map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
@@ -420,7 +428,7 @@ export function EnquiryWizardModal({
                 <Field label="Carrier">
                   <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
                     <option value="">—</option>
-                    {organizations.map((o) => (
+                    {carrierOrgs.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </select>

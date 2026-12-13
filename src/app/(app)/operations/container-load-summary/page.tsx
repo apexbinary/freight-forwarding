@@ -118,8 +118,8 @@ export default async function ContainerLoadPlanSummaryPage({
   const rows = Array.from(groups.values()).sort((a, b) => a.country.localeCompare(b.country) || a.pod.localeCompare(b.pod));
 
   const fields: FilterFieldDef[] = [
-    { type: "text", name: "from", label: "ETD From Date" },
-    { type: "text", name: "to", label: "ETD To Date" },
+    { type: "date", name: "from", label: "ETD From Date" },
+    { type: "date", name: "to", label: "ETD To Date" },
     { type: "select", name: "department", label: "Department", options: DEPARTMENT_OPTIONS },
     { type: "select", name: "podId", label: "POD", options: locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` })) },
   ];

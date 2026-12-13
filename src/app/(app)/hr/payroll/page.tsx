@@ -71,7 +71,7 @@ export default async function PayrollPage({
 
   const fields: FilterFieldDef[] = [
     { type: "select", name: "employeeId", label: "Employee", options: employees.map((e) => ({ value: e.id, label: e.name })) },
-    { type: "text", name: "salaryDate", label: "Salary Date", placeholder: "YYYY-MM-DD" },
+    { type: "date", name: "salaryDate", label: "Salary Date" },
   ];
 
   return (
