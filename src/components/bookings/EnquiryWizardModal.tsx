@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Modal } from "@/components/common/Modal";
 
 type Option = { value: string; label: string };
@@ -15,7 +15,7 @@ const DEPARTMENTS: { value: string; label: string }[] = [
   { value: "TRANSPORTATION", label: "TRANSPORTATION" },
 ];
 
-const STEPS = ["Create Enquiry", "Port Details", "Planned Container / Consignment", "Charge Details", "Summary"];
+const STEPS = ["Create Enquiry", "Port Details", "Charge Details", "Summary"];
 
 type ChargeLine = { chargeMasterId: string; currencyId: string; qty: string; saleRate: string };
 
@@ -104,32 +104,14 @@ export function EnquiryWizardModal({
   action,
   branches,
   clientOrgs,
-  shipperOrgs,
-  consigneeOrgs,
-  airlineOrgs,
-  carrierOrgs,
-  organizationAddresses,
   locations,
-  users,
-  containerTypes,
-  vessels,
-  voyages,
   chargeMasters,
   currencies,
 }: {
   action: (formData: FormData) => Promise<{ error?: string } | void>;
   branches: Option[];
   clientOrgs: Option[];
-  shipperOrgs: Option[];
-  consigneeOrgs: Option[];
-  airlineOrgs: Option[];
-  carrierOrgs: Option[];
-  organizationAddresses: Record<string, Option[]>;
   locations: Option[];
-  users: Option[];
-  containerTypes: Option[];
-  vessels: Option[];
-  voyages: Option[];
   chargeMasters: Option[];
   currencies: Option[];
 }) {
@@ -140,9 +122,6 @@ export function EnquiryWizardModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const isAir = form.department.startsWith("AIR");
-  const isSea = form.department.startsWith("SEA");
-  const addressOptions = organizationAddresses[form.clientOrgId] ?? [];
   const departmentLabel = DEPARTMENTS.find((d) => d.value === form.department)?.label ?? "";
 
   function set<K extends keyof FormState>(key: K, value: string) {
@@ -162,10 +141,6 @@ export function EnquiryWizardModal({
       setError("Client, Origin and Destination are required.");
       return;
     }
-    if (step === 2 && !form.salesPersonId) {
-      setError("Salesperson is required.");
-      return;
-    }
     setError(null);
     setStep((s) => s + 1);
   }
@@ -176,11 +151,17 @@ export function EnquiryWizardModal({
   }
 
   function addChargeLine() {
-    setCharges((c) => [...c, { chargeMasterId: "", currencyId: "", qty: "1", saleRate: "0" }]);
+    setCharges((c) => [...c, { chargeMasterId: "", currencyId: c[0]?.currencyId ?? "", qty: "1", saleRate: "0" }]);
   }
 
   function updateChargeLine(index: number, patch: Partial<ChargeLine>) {
-    setCharges((c) => c.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+    setCharges((c) => {
+      const updated = c.map((line, i) => (i === index ? { ...line, ...patch } : line));
+      if (index === 0 && patch.currencyId !== undefined) {
+        return updated.map((line, i) => (i === 0 ? line : { ...line, currencyId: patch.currencyId! }));
+      }
+      return updated;
+    });
   }
 
   function removeChargeLine(index: number) {
@@ -205,7 +186,14 @@ export function EnquiryWizardModal({
 
   const orgLabel = (id: string) => clientOrgs.find((o) => o.value === id)?.label ?? "—";
   const locLabel = (id: string) => locations.find((l) => l.value === id)?.label ?? "—";
-  const userLabel = (id: string) => users.find((u) => u.value === id)?.label ?? "—";
+
+  const totalsByCurrency = new Map<string, number>();
+  for (const c of charges) {
+    if (!c.chargeMasterId || !c.currencyId) continue;
+    const label = currencies.find((cu) => cu.value === c.currencyId)?.label ?? "—";
+    const amount = Number(c.qty || 0) * Number(c.saleRate || 0);
+    totalsByCurrency.set(label, (totalsByCurrency.get(label) ?? 0) + amount);
+  }
 
   return (
     <>
@@ -273,31 +261,6 @@ export function EnquiryWizardModal({
                   ))}
                 </select>
               </Field>
-              <Field label="Shipper">
-                <select value={form.shipperOrgId} onChange={(e) => set("shipperOrgId", e.target.value)}>
-                  <option value="">—</option>
-                  {shipperOrgs.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Consignee">
-                <select value={form.consigneeOrgId} onChange={(e) => set("consigneeOrgId", e.target.value)}>
-                  <option value="">—</option>
-                  {consigneeOrgs.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="Address">
-                <select value={form.clientAddressId} onChange={(e) => set("clientAddressId", e.target.value)}>
-                  <option value="">—</option>
-                  {addressOptions.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
               <Field label="Origin" required>
                 <select value={form.polId} onChange={(e) => set("polId", e.target.value)}>
                   <option value="">Select…</option>
@@ -315,203 +278,19 @@ export function EnquiryWizardModal({
                 </select>
               </Field>
 
-              <Field label="INCO Terms">
-                <input value={form.incoTerm} onChange={(e) => set("incoTerm", e.target.value)} placeholder="e.g. FOB" />
-              </Field>
-              <Field label="Service Type">
-                <input value={form.serviceType} onChange={(e) => set("serviceType", e.target.value)} placeholder="e.g. FCL" />
-              </Field>
-              <Field label="Place Of Receipt">
-                <select value={form.porId} onChange={(e) => set("porId", e.target.value)}>
-                  <option value="">—</option>
-                  {locations.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="ETD">
-                <input type="date" value={form.etd} onChange={(e) => set("etd", e.target.value)} />
-              </Field>
-              <Field label="ETA">
-                <input type="date" value={form.eta} onChange={(e) => set("eta", e.target.value)} />
-              </Field>
-              <Field label="Place Of Delivery">
-                <select value={form.placeOfDeliveryId} onChange={(e) => set("placeOfDeliveryId", e.target.value)}>
-                  <option value="">—</option>
-                  {locations.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-
               <div className="sm:col-span-2 lg:col-span-3">
                 <Field label="Internal Remarks">
                   <textarea value={form.internalRemarks} onChange={(e) => set("internalRemarks", e.target.value)} rows={2} />
                 </Field>
               </div>
+              <p className="sm:col-span-2 lg:col-span-3 text-xs text-text-faint">
+                Shipper, Consignee, Address, INCO Terms, Service Type, Place of Receipt/Delivery, ETD/ETA, Salesperson,
+                Carrier/Vessel/Voyage and planned container/consignment details can be filled in after creation via Edit.
+              </p>
             </div>
           )}
 
           {step === 2 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Salesperson" required>
-                <select value={form.salesPersonId} onChange={(e) => set("salesPersonId", e.target.value)}>
-                  <option value="">Select…</option>
-                  {users.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Sales Coordinator">
-                <select value={form.salesCoordinatorId} onChange={(e) => set("salesCoordinatorId", e.target.value)}>
-                  <option value="">—</option>
-                  {users.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Price Coordinator">
-                <select value={form.pricingCoordinatorId} onChange={(e) => set("pricingCoordinatorId", e.target.value)}>
-                  <option value="">—</option>
-                  {users.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-
-              {isAir ? (
-                <>
-                  <Field label="Airline">
-                    <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
-                      <option value="">—</option>
-                      {airlineOrgs.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Flight No">
-                    <input value={form.flightNo} onChange={(e) => set("flightNo", e.target.value)} />
-                  </Field>
-                  <Field label="Flight Name">
-                    <input value={form.flightName} onChange={(e) => set("flightName", e.target.value)} />
-                  </Field>
-                </>
-              ) : isSea ? (
-                <>
-                  <Field label="Carrier">
-                    <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
-                      <option value="">—</option>
-                      {carrierOrgs.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Vessel">
-                    <select value={form.vesselId} onChange={(e) => set("vesselId", e.target.value)}>
-                      <option value="">—</option>
-                      {vessels.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Voyage">
-                    <select value={form.voyageId} onChange={(e) => set("voyageId", e.target.value)}>
-                      <option value="">—</option>
-                      {voyages.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </Field>
-                </>
-              ) : (
-                <Field label="Carrier">
-                  <select value={form.carrierOrgId} onChange={(e) => set("carrierOrgId", e.target.value)}>
-                    <option value="">—</option>
-                    {carrierOrgs.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-
-              <Field label="No. of Pcs">
-                <input type="number" value={form.plannedPcs} onChange={(e) => set("plannedPcs", e.target.value)} />
-              </Field>
-              <Field label="Gross Weight">
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={form.grossWeight}
-                    onChange={(e) => set("grossWeight", e.target.value)}
-                    className="flex-1"
-                  />
-                  <input
-                    value={form.grossWeightUnit}
-                    onChange={(e) => set("grossWeightUnit", e.target.value)}
-                    className="w-16"
-                    aria-label="Gross Weight unit"
-                  />
-                </div>
-              </Field>
-              <Field label="Volume Weight">
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={form.volumeWeight}
-                    onChange={(e) => set("volumeWeight", e.target.value)}
-                    className="flex-1"
-                  />
-                  <input
-                    value={form.volumeWeightUnit}
-                    onChange={(e) => set("volumeWeightUnit", e.target.value)}
-                    className="w-16"
-                    aria-label="Volume Weight unit"
-                  />
-                </div>
-              </Field>
-
-              <Field label="Volume">
-                <input type="number" step="0.001" value={form.volume} onChange={(e) => set("volume", e.target.value)} />
-              </Field>
-              <Field label="Container Type">
-                <select value={form.plannedContainerTypeId} onChange={(e) => set("plannedContainerTypeId", e.target.value)}>
-                  <option value="">—</option>
-                  {containerTypes.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="No. of Containers">
-                <input type="number" value={form.plannedNoOfContainers} onChange={(e) => set("plannedNoOfContainers", e.target.value)} />
-              </Field>
-
-              <Field label="Chargeable Unit">
-                <input value={form.chargeableUnit} onChange={(e) => set("chargeableUnit", e.target.value)} />
-              </Field>
-              <Field label="Network Name">
-                <input value={form.networkName} onChange={(e) => set("networkName", e.target.value)} />
-              </Field>
-              <Field label="HS Code">
-                <input value={form.hsCode} onChange={(e) => set("hsCode", e.target.value)} />
-              </Field>
-
-              <div className="sm:col-span-2 lg:col-span-3">
-                <Field label="Commodity Description">
-                  <textarea value={form.commodityDescription} onChange={(e) => set("commodityDescription", e.target.value)} rows={2} />
-                </Field>
-              </div>
-              <div className="sm:col-span-2 lg:col-span-3">
-                <Field label="Remarks">
-                  <textarea value={form.remarks} onChange={(e) => set("remarks", e.target.value)} rows={2} />
-                </Field>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-medium text-text">Charges</h3>
@@ -562,50 +341,79 @@ export function EnquiryWizardModal({
             </div>
           )}
 
-          {step === 4 && (
+          {step === 3 && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 grid grid-cols-3 gap-2 text-sm">
-                <SummaryItem label="Client" value={orgLabel(form.clientOrgId)} />
-                <SummaryItem label="Branch" value={form.branchId ? (branches.find((b) => b.value === form.branchId)?.label ?? "—") : "default"} />
-                <SummaryItem label="Department" value={departmentLabel} />
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-text-faint">Client</span>
+                  <span className="text-text">{orgLabel(form.clientOrgId)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-text-faint">Branch</span>
+                  <span className="text-text">
+                    {form.branchId ? (branches.find((b) => b.value === form.branchId)?.label ?? "—") : "default"}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-text-faint">Department</span>
+                  <span className="text-text">{departmentLabel}</span>
+                </div>
               </div>
 
-              <div className="rounded-md border border-border">
+              <div className="sm:col-span-2 rounded-md border border-border">
                 <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Enquiry Info</div>
                 <div className="flex flex-col gap-1 p-3 text-sm">
                   <SummaryItem label="Origin" value={locLabel(form.polId)} />
                   <SummaryItem label="Destination" value={locLabel(form.podId)} />
                   <SummaryItem label="Enquiry Date" value={form.enquiryDate} />
-                  <SummaryItem label="INCO Terms" value={form.incoTerm || "—"} />
-                  <SummaryItem label="ETD / ETA" value={`${form.etd || "—"} / ${form.eta || "—"}`} />
-                </div>
-              </div>
-
-              <div className="rounded-md border border-border">
-                <div className="bg-danger/10 px-3 py-1.5 text-sm font-medium text-danger">Container Details</div>
-                <div className="flex flex-col gap-1 p-3 text-sm">
-                  <SummaryItem label="Salesperson" value={userLabel(form.salesPersonId)} />
-                  <SummaryItem label="No. of Pcs" value={form.plannedPcs || "—"} />
-                  <SummaryItem label="Volume" value={form.volume || "—"} />
-                  <SummaryItem label="Gross Weight" value={form.grossWeight ? `${form.grossWeight} ${form.grossWeightUnit}` : "—"} />
-                  <SummaryItem label="HS Code" value={form.hsCode || "—"} />
-                  <SummaryItem label="Description" value={form.commodityDescription || "—"} />
+                  <SummaryItem label="Internal Remarks" value={form.internalRemarks || "—"} />
                 </div>
               </div>
 
               <div className="sm:col-span-2 rounded-md border border-border">
                 <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Charges</div>
                 <div className="p-3 text-sm">
-                  {charges.length === 0 ? (
-                    <span className="text-text-faint">No charges added.</span>
-                  ) : (
-                    charges.map((c, i) => (
-                      <div key={i} className="text-text-dim">
-                        {chargeMasters.find((cm) => cm.value === c.chargeMasterId)?.label ?? "—"} — {c.qty} ×{" "}
-                        {c.saleRate} {currencies.find((cu) => cu.value === c.currencyId)?.label ?? ""}
-                      </div>
-                    ))
-                  )}
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-text-faint">
+                      <tr>
+                        <th className="px-2 py-1">Charge</th>
+                        <th className="px-2 py-1">Ccy</th>
+                        <th className="px-2 py-1">Qty</th>
+                        <th className="px-2 py-1">Rate</th>
+                        <th className="px-2 py-1">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {charges.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-2 py-4 text-text-faint">
+                            No charges added.
+                          </td>
+                        </tr>
+                      )}
+                      {charges.map((c, i) => (
+                        <tr key={i} className="border-t border-border-soft text-text-dim">
+                          <td className="px-2 py-1">{chargeMasters.find((cm) => cm.value === c.chargeMasterId)?.label ?? "—"}</td>
+                          <td className="px-2 py-1">{currencies.find((cu) => cu.value === c.currencyId)?.label ?? "—"}</td>
+                          <td className="px-2 py-1">{c.qty}</td>
+                          <td className="px-2 py-1">{c.saleRate}</td>
+                          <td className="px-2 py-1">{(Number(c.qty || 0) * Number(c.saleRate || 0)).toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    {totalsByCurrency.size > 0 && (
+                      <tfoot>
+                        {Array.from(totalsByCurrency.entries()).map(([currencyLabel, total]) => (
+                          <tr key={currencyLabel} className="border-t border-border font-medium text-text">
+                            <td className="px-2 py-1" colSpan={4}>
+                              Total ({currencyLabel})
+                            </td>
+                            <td className="px-2 py-1">{total.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tfoot>
+                    )}
+                  </table>
                 </div>
               </div>
             </div>
@@ -625,12 +433,12 @@ export function EnquiryWizardModal({
               <button onClick={closeModal} className="rounded-md border border-border px-3 py-1.5 text-sm text-text-dim hover:text-text">
                 Cancel
               </button>
-              {step > 0 && step < 4 && (
+              {step > 0 && step < 3 && (
                 <button onClick={next} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90">
                   Next
                 </button>
               )}
-              {step === 4 && (
+              {step === 3 && (
                 <button
                   onClick={finish}
                   disabled={pending}

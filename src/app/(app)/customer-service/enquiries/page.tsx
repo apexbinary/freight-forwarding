@@ -86,46 +86,18 @@ export default async function EnquiriesListPage({
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
 
-  const [branches, clients, shippers, consignees, airlines, carriers, locations, users, containerTypes, vessels, voyages, chargeMasters, currencies] =
+  const [branches, clients, locations, users, chargeMasters, currencies] =
     await Promise.all([
       prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
       prisma.organization.findMany({
         where: { companyId: session.companyId, categories: { some: { category: "CLIENT" } } },
-        include: { addresses: true },
-        orderBy: { name: "asc" },
-      }),
-      prisma.organization.findMany({
-        where: { companyId: session.companyId, categories: { some: { category: "SHIPPER" } } },
-        orderBy: { name: "asc" },
-      }),
-      prisma.organization.findMany({
-        where: { companyId: session.companyId, categories: { some: { category: "CONSIGNEE" } } },
-        orderBy: { name: "asc" },
-      }),
-      prisma.organization.findMany({
-        where: { companyId: session.companyId, categories: { some: { category: "AIRLINE" } } },
-        orderBy: { name: "asc" },
-      }),
-      prisma.organization.findMany({
-        where: { companyId: session.companyId, categories: { some: { category: "CARRIER" } } },
         orderBy: { name: "asc" },
       }),
       prisma.location.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
       prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
-      prisma.containerType.findMany({ orderBy: { isoCode: "asc" } }),
-      prisma.vessel.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
-      prisma.voyage.findMany({ include: { vessel: true }, orderBy: { voyageNo: "asc" } }),
       prisma.chargeMaster.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
       prisma.currency.findMany({ orderBy: { code: "asc" } }),
     ]);
-
-  const organizationAddresses: Record<string, { value: string; label: string }[]> = {};
-  for (const org of clients) {
-    organizationAddresses[org.id] = org.addresses.map((a) => ({
-      value: a.id,
-      label: [a.type, a.line1].filter(Boolean).join(" / ") || a.type,
-    }));
-  }
 
   const statusCondition: Prisma.BookingWhereInput =
     status === "BOOKING_NOT_CREATED"
@@ -259,16 +231,7 @@ export default async function EnquiriesListPage({
           action={createEnquiryWizard}
           branches={branches.map((b) => ({ value: b.id, label: b.name }))}
           clientOrgs={clients.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
-          shipperOrgs={shippers.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
-          consigneeOrgs={consignees.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
-          airlineOrgs={airlines.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
-          carrierOrgs={carriers.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }))}
-          organizationAddresses={organizationAddresses}
           locations={locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))}
-          users={users.map((u) => ({ value: u.id, label: u.displayName }))}
-          containerTypes={containerTypes.map((c) => ({ value: c.id, label: `${c.isoCode} — ${c.name}` }))}
-          vessels={vessels.map((v) => ({ value: v.id, label: v.name }))}
-          voyages={voyages.map((v) => ({ value: v.id, label: `${v.vessel.name} / ${v.voyageNo}` }))}
           chargeMasters={chargeMasters.map((c) => ({ value: c.id, label: c.name }))}
           currencies={currencies.map((c) => ({ value: c.id, label: c.code }))}
         />

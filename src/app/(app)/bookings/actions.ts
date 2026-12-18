@@ -90,25 +90,38 @@ export async function createEnquiryWizard(formData: FormData) {
   ]);
 
   const chargesJson = optionalString(formData, "charges");
-  if (chargesJson) {
-    const charges = JSON.parse(chargesJson) as Array<{
-      chargeMasterId: string;
-      currencyId: string;
-      qty: string;
-      saleRate: string;
-    }>;
-    for (const c of charges) {
-      if (!c.chargeMasterId || !c.currencyId) continue;
-      await prisma.bookingCharge.create({
-        data: {
-          bookingId: booking.id,
-          chargeMasterId: c.chargeMasterId,
-          currencyId: c.currencyId,
-          qty: c.qty || "1",
-          saleRate: c.saleRate || "0",
-        },
-      });
-    }
+  const charges = chargesJson
+    ? (JSON.parse(chargesJson) as Array<{
+        chargeMasterId: string;
+        currencyId: string;
+        qty: string;
+        saleRate: string;
+      }>).filter((c) => c.chargeMasterId && c.currencyId)
+    : [];
+  for (const c of charges) {
+    await prisma.bookingCharge.create({
+      data: {
+        bookingId: booking.id,
+        chargeMasterId: c.chargeMasterId,
+        currencyId: c.currencyId,
+        qty: c.qty || "1",
+        saleRate: c.saleRate || "0",
+      },
+    });
+  }
+
+  if (charges.length > 0) {
+    const quoteNo = await nextQuoteNo(session.companyId);
+    const quotation = await prisma.quotation.create({
+      data: { companyId: session.companyId, bookingId: booking.id, quoteNo, createdById: session.userId },
+    });
+    await recordAudit({
+      companyId: session.companyId,
+      entityType: "Quotation",
+      entityId: quotation.id,
+      action: "CREATE",
+      changedById: session.userId,
+    });
   }
 
   await recordAudit({
@@ -130,21 +143,53 @@ export async function updateBookingHeader(bookingId: string, formData: FormData)
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
+      branchId: optionalString(formData, "branchId") ?? undefined,
+      department: (optionalString(formData, "department") as Department | null) ?? undefined,
+      enquiryDate: optionalString(formData, "enquiryDate") ? new Date(String(formData.get("enquiryDate"))) : undefined,
       clientOrgId: String(formData.get("clientOrgId") ?? ""),
+      clientAddressId: optionalString(formData, "clientAddressId"),
       porId: optionalString(formData, "porId"),
       polId: optionalString(formData, "polId"),
       podId: optionalString(formData, "podId"),
       pofId: optionalString(formData, "pofId"),
+      placeOfDeliveryId: optionalString(formData, "placeOfDeliveryId"),
       incoTerm: optionalString(formData, "incoTerm"),
       serviceType: optionalString(formData, "serviceType"),
       carrierOrgId: optionalString(formData, "carrierOrgId"),
       vesselId: optionalString(formData, "vesselId"),
       voyageId: optionalString(formData, "voyageId"),
+      flightNo: optionalString(formData, "flightNo"),
+      flightName: optionalString(formData, "flightName"),
       etd: formData.get("etd") ? new Date(String(formData.get("etd"))) : null,
       eta: formData.get("eta") ? new Date(String(formData.get("eta"))) : null,
+      internalRemarks: optionalString(formData, "internalRemarks"),
       remarks: optionalString(formData, "remarks"),
+
+      salesPersonId: optionalString(formData, "salesPersonId"),
+      salesCoordinatorId: optionalString(formData, "salesCoordinatorId"),
+      pricingCoordinatorId: optionalString(formData, "pricingCoordinatorId"),
+      networkName: optionalString(formData, "networkName"),
+      plannedPcs: formData.get("plannedPcs") ? Number(formData.get("plannedPcs")) : null,
+      grossWeight: optionalString(formData, "grossWeight") ?? undefined,
+      grossWeightUnit: optionalString(formData, "grossWeightUnit") ?? undefined,
+      volumeWeight: optionalString(formData, "volumeWeight") ?? undefined,
+      volumeWeightUnit: optionalString(formData, "volumeWeightUnit") ?? undefined,
+      volume: optionalString(formData, "volume") ?? undefined,
+      chargeableUnit: optionalString(formData, "chargeableUnit"),
+      plannedNoOfContainers: formData.get("plannedNoOfContainers") ? Number(formData.get("plannedNoOfContainers")) : null,
+      plannedContainerTypeId: optionalString(formData, "plannedContainerTypeId"),
+      hsCode: optionalString(formData, "hsCode"),
+      commodityDescription: optionalString(formData, "commodityDescription"),
     },
   });
+
+  const shipperOrgId = optionalString(formData, "shipperOrgId");
+  const consigneeOrgId = optionalString(formData, "consigneeOrgId");
+  await prisma.bookingParty.deleteMany({ where: { bookingId, type: { in: ["SHIPPER", "CONSIGNEE"] } } });
+  await Promise.all([
+    shipperOrgId ? prisma.bookingParty.create({ data: { bookingId, type: "SHIPPER", orgId: shipperOrgId } }) : null,
+    consigneeOrgId ? prisma.bookingParty.create({ data: { bookingId, type: "CONSIGNEE", orgId: consigneeOrgId } }) : null,
+  ]);
 
   await recordAudit({
     companyId: session.companyId,
@@ -157,9 +202,41 @@ export async function updateBookingHeader(bookingId: string, formData: FormData)
   revalidatePath(`/bookings/${bookingId}`);
 }
 
-export async function generateQuotation(bookingId: string) {
+export async function generateQuotation(bookingId: string, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
+
+  const chargesJson = optionalString(formData, "charges");
+  const charges = chargesJson
+    ? (JSON.parse(chargesJson) as Array<{
+        id?: string;
+        chargeMasterId: string;
+        currencyId: string;
+        qty: string;
+        saleRate: string;
+      }>)
+    : [];
+
+  const existing = await prisma.bookingCharge.findMany({ where: { bookingId } });
+  const keepIds = new Set(charges.filter((c) => c.id).map((c) => c.id));
+  const toDelete = existing.filter((e) => !keepIds.has(e.id));
+  if (toDelete.length > 0) {
+    await prisma.bookingCharge.deleteMany({ where: { id: { in: toDelete.map((d) => d.id) } } });
+  }
+
+  for (const c of charges) {
+    if (!c.chargeMasterId || !c.currencyId) continue;
+    if (c.id) {
+      await prisma.bookingCharge.update({
+        where: { id: c.id },
+        data: { chargeMasterId: c.chargeMasterId, currencyId: c.currencyId, qty: c.qty, saleRate: c.saleRate },
+      });
+    } else {
+      await prisma.bookingCharge.create({
+        data: { bookingId, chargeMasterId: c.chargeMasterId, currencyId: c.currencyId, qty: c.qty, saleRate: c.saleRate },
+      });
+    }
+  }
 
   const quoteNo = await nextQuoteNo(session.companyId);
   const quotation = await prisma.quotation.create({
@@ -287,6 +364,26 @@ export async function addBookingCharge(bookingId: string, formData: FormData) {
     data: {
       bookingId,
       chargeMasterId,
+      currencyId,
+      qty: String(formData.get("qty") ?? "1"),
+      saleRate: String(formData.get("saleRate") ?? "0"),
+      costRate: String(formData.get("costRate") ?? "0"),
+    },
+  });
+
+  revalidatePath(`/bookings/${bookingId}`);
+}
+
+export async function updateBookingCharge(bookingId: string, chargeId: string, formData: FormData) {
+  const session = await getSession();
+  if (!session) throw new Error("UNAUTHENTICATED");
+
+  const currencyId = String(formData.get("currencyId") ?? "");
+  if (!currencyId) return;
+
+  await prisma.bookingCharge.update({
+    where: { id: chargeId },
+    data: {
       currencyId,
       qty: String(formData.get("qty") ?? "1"),
       saleRate: String(formData.get("saleRate") ?? "0"),

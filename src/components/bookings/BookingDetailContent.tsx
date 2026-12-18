@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { TabStrip } from "@/components/detail/TabStrip";
 import { RecordSidebar } from "@/components/RecordSidebar";
+import { GenerateQuotationModal } from "@/components/bookings/GenerateQuotationModal";
 import {
   updateBookingHeader,
   generateQuotation,
@@ -12,6 +13,7 @@ import {
   addBookingParty,
   addBookingContainer,
   addBookingCharge,
+  updateBookingCharge,
   attachShipment,
   detachShipment,
   generateProrate,
@@ -20,6 +22,16 @@ import {
 import { updateOperationalStatus } from "@/app/(app)/operations/actions";
 import { applyChargeTemplateToBooking } from "@/app/(app)/documentation/actions";
 import { OPERATIONAL_STATUS_OPTIONS } from "@/lib/operations/operationalStatus";
+
+const DEPARTMENT_OPTIONS: { value: string; label: string }[] = [
+  { value: "AIR_EXPORT", label: "AIR EXPORT" },
+  { value: "AIR_IMPORT", label: "AIR IMPORT" },
+  { value: "LCL_EXPORT", label: "LCL EXPORT" },
+  { value: "LCL_IMPORT", label: "LCL IMPORT" },
+  { value: "SEA_EXPORT_FCL", label: "SEA EXPORT FULL CONTAINER LOAD" },
+  { value: "SEA_IMPORT_FCL", label: "SEA IMPORT FULL CONTAINER LOAD" },
+  { value: "TRANSPORTATION", label: "TRANSPORTATION" },
+];
 
 export async function BookingDetailContent({ id, showBackLink = true }: { id: string; showBackLink?: boolean }) {
   const session = await getSession();
@@ -39,7 +51,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
       parties: { include: { org: true } },
       containers: { include: { containerType: true, commodity: true } },
       charges: { include: { chargeMaster: true, currency: true } },
-      quotations: true,
+      quotations: { include: { createdBy: true }, orderBy: { createdAt: "asc" } },
       parentBooking: true,
       childShipments: { include: { clientOrg: true } },
       ediExports: { include: { ediFormat: true, generatedBy: true }, orderBy: { generatedAt: "desc" } },
@@ -47,7 +59,22 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
   });
   if (!booking) notFound();
 
-  const [organizations, locations, vessels, voyages, containerTypes, commodities, chargeMasters, currencies, eligibleShipments, ediFormats, chargeTemplates] =
+  const [
+    organizations,
+    locations,
+    vessels,
+    voyages,
+    containerTypes,
+    commodities,
+    chargeMasters,
+    currencies,
+    eligibleShipments,
+    ediFormats,
+    chargeTemplates,
+    branches,
+    users,
+    clientAddresses,
+  ] =
     await Promise.all([
       prisma.organization.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
       prisma.location.findMany({ orderBy: { code: "asc" } }),
@@ -70,7 +97,13 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
         : Promise.resolve([]),
       prisma.ediFormat.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { code: "asc" } }),
       prisma.chargeTemplate.findMany({ where: { companyId: session.companyId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
+      prisma.branch.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" } }),
+      prisma.user.findMany({ where: { companyId: session.companyId }, orderBy: { displayName: "asc" } }),
+      prisma.organizationAddress.findMany({ where: { organizationId: booking.clientOrgId } }),
     ]);
+
+  const shipper = booking.parties.find((p) => p.type === "SHIPPER");
+  const consignee = booking.parties.find((p) => p.type === "CONSIGNEE");
 
   const boundUpdateHeader = updateBookingHeader.bind(null, booking.id);
   const boundGenerateQuotation = generateQuotation.bind(null, booking.id);
@@ -90,422 +123,936 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
   const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
   const generalTab = (
-    <form action={boundUpdateHeader} className="grid max-w-2xl grid-cols-2 gap-3">
-      <div className="col-span-2 flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Client</label>
-        <select name="clientOrgId" defaultValue={booking.clientOrgId}>
-          {organizations.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name} ({o.code})
-            </option>
-          ))}
-        </select>
+    <form action={boundUpdateHeader} className="flex max-w-2xl flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">General</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Branch</label>
+            <select name="branchId" defaultValue={booking.branchId}>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Department</label>
+            <select name="department" defaultValue={booking.department}>
+              {DEPARTMENT_OPTIONS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Enquiry Date</label>
+            <input name="enquiryDate" type="date" defaultValue={fmt(booking.enquiryDate)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Client</label>
+            <select name="clientOrgId" defaultValue={booking.clientOrgId}>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name} ({o.code})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Origin</label>
+            <select name="polId" defaultValue={booking.polId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Destination</label>
+            <select name="podId" defaultValue={booking.podId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-2 flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Internal Remarks</label>
+            <input name="internalRemarks" defaultValue={booking.internalRemarks ?? ""} />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Port of Receipt</label>
-        <select name="porId" defaultValue={booking.porId ?? ""}>
-          <option value="">—</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.code} — {l.name}
-            </option>
-          ))}
-        </select>
+
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Port of Loading</label>
-        <select name="polId" defaultValue={booking.polId ?? ""}>
-          <option value="">—</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.code} — {l.name}
-            </option>
-          ))}
-        </select>
+    </form>
+  );
+
+  const detailsTab = (
+    <form action={boundUpdateHeader} className="flex max-w-3xl flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Enquiry Details</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Branch</label>
+            <select name="branchId" defaultValue={booking.branchId}>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Department</label>
+            <select name="department" defaultValue={booking.department}>
+              {DEPARTMENT_OPTIONS.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Enquiry Date</label>
+            <input name="enquiryDate" type="date" defaultValue={fmt(booking.enquiryDate)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Client</label>
+            <select name="clientOrgId" defaultValue={booking.clientOrgId}>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name} ({o.code})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Address</label>
+            <select name="clientAddressId" defaultValue={booking.clientAddressId ?? ""}>
+              <option value="">—</option>
+              {clientAddresses.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {[a.type, a.line1].filter(Boolean).join(" / ") || a.type}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Shipper</label>
+            <select name="shipperOrgId" defaultValue={shipper?.orgId ?? ""}>
+              <option value="">—</option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Consignee</label>
+            <select name="consigneeOrgId" defaultValue={consignee?.orgId ?? ""}>
+              <option value="">—</option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Port of Discharge</label>
-        <select name="podId" defaultValue={booking.podId ?? ""}>
-          <option value="">—</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.code} — {l.name}
-            </option>
-          ))}
-        </select>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Route &amp; Schedule</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Port of Receipt</label>
+            <select name="porId" defaultValue={booking.porId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Port of Loading</label>
+            <select name="polId" defaultValue={booking.polId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Port of Discharge</label>
+            <select name="podId" defaultValue={booking.podId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Port of Final Destination</label>
+            <select name="pofId" defaultValue={booking.pofId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Place of Delivery</label>
+            <select name="placeOfDeliveryId" defaultValue={booking.placeOfDeliveryId ?? ""}>
+              <option value="">—</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code} — {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">INCO Term</label>
+            <input name="incoTerm" defaultValue={booking.incoTerm ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Service Type</label>
+            <input name="serviceType" defaultValue={booking.serviceType ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Carrier</label>
+            <select name="carrierOrgId" defaultValue={booking.carrierOrgId ?? ""}>
+              <option value="">—</option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Vessel</label>
+            <select name="vesselId" defaultValue={booking.vesselId ?? ""}>
+              <option value="">—</option>
+              {vessels.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Voyage</label>
+            <select name="voyageId" defaultValue={booking.voyageId ?? ""}>
+              <option value="">—</option>
+              {voyages.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.vessel.name} / {v.voyageNo}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Flight No</label>
+            <input name="flightNo" defaultValue={booking.flightNo ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Flight Name</label>
+            <input name="flightName" defaultValue={booking.flightName ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">ETD</label>
+            <input name="etd" type="date" defaultValue={fmt(booking.etd)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">ETA</label>
+            <input name="eta" type="date" defaultValue={fmt(booking.eta)} />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Port of Final Destination</label>
-        <select name="pofId" defaultValue={booking.pofId ?? ""}>
-          <option value="">—</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.code} — {l.name}
-            </option>
-          ))}
-        </select>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Remarks</div>
+        <div className="flex flex-col gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Internal Remarks</label>
+            <input name="internalRemarks" defaultValue={booking.internalRemarks ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Remarks</label>
+            <input name="remarks" defaultValue={booking.remarks ?? ""} />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">INCO Term</label>
-        <input name="incoTerm" defaultValue={booking.incoTerm ?? ""} />
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Planned Container / Consignment</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Salesperson</label>
+            <select name="salesPersonId" defaultValue={booking.salesPersonId ?? ""}>
+              <option value="">—</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Sales Coordinator</label>
+            <select name="salesCoordinatorId" defaultValue={booking.salesCoordinatorId ?? ""}>
+              <option value="">—</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Price Coordinator</label>
+            <select name="pricingCoordinatorId" defaultValue={booking.pricingCoordinatorId ?? ""}>
+              <option value="">—</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Network Name</label>
+            <input name="networkName" defaultValue={booking.networkName ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">No. of Pcs</label>
+            <input name="plannedPcs" type="number" defaultValue={booking.plannedPcs ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Gross Weight</label>
+            <div className="flex gap-1">
+              <input
+                name="grossWeight"
+                type="number"
+                step="0.01"
+                defaultValue={booking.grossWeight?.toString() ?? ""}
+                className="flex-1"
+              />
+              <input name="grossWeightUnit" defaultValue={booking.grossWeightUnit ?? "KGS"} className="w-16" aria-label="Gross Weight unit" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Volume Weight</label>
+            <div className="flex gap-1">
+              <input
+                name="volumeWeight"
+                type="number"
+                step="0.01"
+                defaultValue={booking.volumeWeight?.toString() ?? ""}
+                className="flex-1"
+              />
+              <input name="volumeWeightUnit" defaultValue={booking.volumeWeightUnit ?? "CBM"} className="w-16" aria-label="Volume Weight unit" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Volume</label>
+            <input name="volume" type="number" step="0.001" defaultValue={booking.volume?.toString() ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Container Type</label>
+            <select name="plannedContainerTypeId" defaultValue={booking.plannedContainerTypeId ?? ""}>
+              <option value="">—</option>
+              {containerTypes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.isoCode} — {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">No. of Containers</label>
+            <input name="plannedNoOfContainers" type="number" defaultValue={booking.plannedNoOfContainers ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Chargeable Unit</label>
+            <input name="chargeableUnit" defaultValue={booking.chargeableUnit ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">HS Code</label>
+            <input name="hsCode" defaultValue={booking.hsCode ?? ""} />
+          </div>
+          <div className="col-span-2 flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Commodity Description</label>
+            <textarea name="commodityDescription" defaultValue={booking.commodityDescription ?? ""} rows={2} />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Service Type</label>
-        <input name="serviceType" defaultValue={booking.serviceType ?? ""} />
+
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Carrier</label>
-        <select name="carrierOrgId" defaultValue={booking.carrierOrgId ?? ""}>
-          <option value="">—</option>
-          {organizations.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Vessel</label>
-        <select name="vesselId" defaultValue={booking.vesselId ?? ""}>
-          <option value="">—</option>
-          {vessels.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Voyage</label>
-        <select name="voyageId" defaultValue={booking.voyageId ?? ""}>
-          <option value="">—</option>
-          {voyages.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.vessel.name} / {v.voyageNo}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">ETD</label>
-        <input name="etd" type="date" defaultValue={fmt(booking.etd)} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-text-dim">ETA</label>
-        <input name="eta" type="date" defaultValue={fmt(booking.eta)} />
-      </div>
-      <div className="col-span-2 flex flex-col gap-1">
-        <label className="text-xs text-text-dim">Remarks</label>
-        <input name="remarks" defaultValue={booking.remarks ?? ""} />
-      </div>
-      <button
-        type="submit"
-        className="col-span-2 w-fit rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90"
-      >
-        Save
-      </button>
     </form>
   );
 
   const partiesTab = (
-    <div>
-      <form action={boundAddParty} className="mb-4 flex max-w-xl gap-2">
-        <select name="type" required defaultValue="">
-          <option value="" disabled>
-            Type…
-          </option>
-          {["CLIENT", "SHIPPER", "CONSIGNEE", "NOTIFY1", "NOTIFY2", "AGENT", "CHA", "TRANSPORTER", "CARRIER", "OTHER"].map(
-            (t) => (
-              <option key={t} value={t}>
-                {t}
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Add Party</div>
+        <form action={boundAddParty} className="flex items-end gap-2 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Type</label>
+            <select name="type" required defaultValue="">
+              <option value="" disabled>
+                Select…
               </option>
-            )
-          )}
-        </select>
-        <select name="orgId" required defaultValue="" className="flex-1">
-          <option value="" disabled>
-            Organization…
-          </option>
-          {organizations.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Add
-        </button>
-      </form>
-      <ul className="space-y-1 text-sm">
-        {booking.parties.length === 0 && <li className="text-text-faint">No parties yet.</li>}
-        {booking.parties.map((p) => (
-          <li key={p.id} className="rounded-md border border-border-soft bg-bg-1 p-2 text-text">
-            <span className="text-text-faint">[{p.type}]</span> {p.org.name}
-          </li>
-        ))}
-      </ul>
+              {["CLIENT", "SHIPPER", "CONSIGNEE", "NOTIFY1", "NOTIFY2", "AGENT", "CHA", "TRANSPORTER", "CARRIER", "OTHER"].map(
+                (t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+          <div className="flex flex-1 flex-col gap-1">
+            <label className="text-xs text-text-dim">Organization</label>
+            <select name="orgId" required defaultValue="" className="w-full">
+              <option value="" disabled>
+                Select…
+              </option>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+            Add
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Parties</div>
+        <table className="w-full max-w-xl text-left text-sm">
+          <thead className="text-text-faint">
+            <tr>
+              <th className="px-3 py-2">Type</th>
+              <th className="px-3 py-2">Organization</th>
+            </tr>
+          </thead>
+          <tbody>
+            {booking.parties.length === 0 && (
+              <tr>
+                <td colSpan={2} className="px-3 py-4 text-text-faint">
+                  No parties yet.
+                </td>
+              </tr>
+            )}
+            {booking.parties.map((p) => (
+              <tr key={p.id} className="border-t border-border-soft text-text">
+                <td className="px-3 py-2 text-text-dim">{p.type}</td>
+                <td className="px-3 py-2 font-medium">{p.org.name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 
   const containersTab = (
-    <div>
-      <form action={boundUpdateOperationalStatus} className="mb-4 flex items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-dim">Operational Status</label>
-          <select name="operationalStatus" defaultValue={booking.operationalStatus ?? ""}>
-            <option value="" disabled>
-              Select…
-            </option>
-            {OPERATIONAL_STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s.replaceAll("_", " ")}
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Operational Status</div>
+        <form action={boundUpdateOperationalStatus} className="flex items-end gap-2 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Status</label>
+            <select name="operationalStatus" defaultValue={booking.operationalStatus ?? ""}>
+              <option value="" disabled>
+                Select…
+              </option>
+              {OPERATIONAL_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="rounded-md border border-border px-4 py-2 text-sm text-text hover:bg-bg-2">
+            Update
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Add Container</div>
+        <form action={boundAddContainer} className="grid max-w-2xl grid-cols-3 gap-2 p-3">
+          <select name="containerTypeId" defaultValue="">
+            <option value="">Type…</option>
+            {containerTypes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.isoCode}
               </option>
             ))}
           </select>
-        </div>
-        <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2">
-          Update
-        </button>
-      </form>
+          <input name="containerNo" placeholder="Container No." />
+          <input name="sealNo" placeholder="Seal No." />
+          <input name="pcs" type="number" placeholder="Pcs" />
+          <input name="grossWeight" type="number" step="0.01" placeholder="Gross Weight" />
+          <input name="volume" type="number" step="0.001" placeholder="Volume" />
+          <select name="commodityId" defaultValue="" className="col-span-2">
+            <option value="">Commodity…</option>
+            {commodities.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.description}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-1.5 text-sm text-text">
+            <input type="checkbox" name="isActual" className="h-4 w-4" /> Actual
+          </label>
+          <button type="submit" className="col-span-3 w-fit rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+            Add Container
+          </button>
+        </form>
+      </div>
 
-      <form action={boundAddContainer} className="mb-4 grid max-w-2xl grid-cols-3 gap-2">
-        <select name="containerTypeId" defaultValue="">
-          <option value="">Type…</option>
-          {containerTypes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.isoCode}
-            </option>
-          ))}
-        </select>
-        <input name="containerNo" placeholder="Container No." />
-        <input name="sealNo" placeholder="Seal No." />
-        <input name="pcs" type="number" placeholder="Pcs" />
-        <input name="grossWeight" type="number" step="0.01" placeholder="Gross Weight" />
-        <input name="volume" type="number" step="0.001" placeholder="Volume" />
-        <select name="commodityId" defaultValue="" className="col-span-2">
-          <option value="">Commodity…</option>
-          {commodities.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.description}
-            </option>
-          ))}
-        </select>
-        <label className="flex items-center gap-1.5 text-sm text-text">
-          <input type="checkbox" name="isActual" className="h-4 w-4" /> Actual
-        </label>
-        <button type="submit" className="col-span-3 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Add Container
-        </button>
-      </form>
-      <ul className="space-y-1 text-sm">
-        {booking.containers.length === 0 && <li className="text-text-faint">No containers yet.</li>}
-        {booking.containers.map((c) => (
-          <li key={c.id} className="rounded-md border border-border-soft bg-bg-1 p-2 text-text">
-            <span className="text-text-faint">[{c.isActual ? "Actual" : "Planned"}]</span>{" "}
-            {c.containerType?.isoCode ?? "—"} {c.containerNo ?? ""} · {c.pcs ?? 0} pcs ·{" "}
-            {c.grossWeight?.toString() ?? "0"} kg · {c.commodity?.description ?? "—"}{" "}
-            <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
-              Log Activity
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Containers</div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-text-faint">
+              <tr>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Type</th>
+                <th className="px-3 py-2">Container No.</th>
+                <th className="px-3 py-2 text-right">Pcs</th>
+                <th className="px-3 py-2 text-right">Gross Weight</th>
+                <th className="px-3 py-2">Commodity</th>
+                <th className="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {booking.containers.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-3 py-4 text-text-faint">
+                    No containers yet.
+                  </td>
+                </tr>
+              )}
+              {booking.containers.map((c) => (
+                <tr key={c.id} className="border-t border-border-soft text-text">
+                  <td className="px-3 py-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        c.isActual ? "bg-accent/10 text-accent" : "bg-bg-2 text-text-dim"
+                      }`}
+                    >
+                      {c.isActual ? "Actual" : "Planned"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-text-dim">{c.containerType?.isoCode ?? "—"}</td>
+                  <td className="px-3 py-2 font-medium">{c.containerNo ?? "—"}</td>
+                  <td className="px-3 py-2 text-right text-text-dim">{c.pcs ?? 0}</td>
+                  <td className="px-3 py-2 text-right text-text-dim">{c.grossWeight?.toString() ?? "0"} kg</td>
+                  <td className="px-3 py-2 text-text-dim">{c.commodity?.description ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    <Link href={`/operations/containers/${c.id}`} className="text-accent hover:underline">
+                      Log Activity
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 
   const chargesTab = (
-    <div>
-      <form action={boundAddCharge} className="mb-4 flex max-w-2xl flex-wrap gap-2">
-        <select name="chargeMasterId" required defaultValue="">
-          <option value="" disabled>
-            Charge…
-          </option>
-          {chargeMasters.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select name="currencyId" required defaultValue="">
-          <option value="" disabled>
-            Currency…
-          </option>
-          {currencies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code}
-            </option>
-          ))}
-        </select>
-        <input name="qty" type="number" step="0.01" placeholder="Qty" defaultValue="1" className="w-20" />
-        <input name="saleRate" type="number" step="0.01" placeholder="Sale Rate" className="w-28" />
-        <input name="costRate" type="number" step="0.01" placeholder="Cost Rate" className="w-28" />
-        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Add Charge
-        </button>
-      </form>
-
-      {chargeTemplates.length > 0 && (
-        <form action={boundApplyChargeTemplate} className="mb-4 flex max-w-xl gap-2">
-          <select name="chargeTemplateId" required defaultValue="">
-            <option value="" disabled>
-              Apply charge template…
-            </option>
-            {chargeTemplates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Add Charge</div>
+        <form action={boundAddCharge} className="flex flex-wrap items-end gap-2 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Charge</label>
+            <select name="chargeMasterId" required defaultValue="">
+              <option value="" disabled>
+                Select…
               </option>
-            ))}
-          </select>
-          <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2">
-            Apply Template
+              {chargeMasters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Currency</label>
+            <select name="currencyId" required defaultValue="">
+              <option value="" disabled>
+                Select…
+              </option>
+              {currencies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Qty</label>
+            <input name="qty" type="number" step="0.01" defaultValue="1" className="w-20" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Sale Rate</label>
+            <input name="saleRate" type="number" step="0.01" className="w-28" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Cost Rate</label>
+            <input name="costRate" type="number" step="0.01" className="w-28" />
+          </div>
+          <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+            Add Charge
           </button>
         </form>
-      )}
 
-      <div className="mb-3 flex gap-3 text-sm">
-        <Link href={`/accounts/vouchers/sales-invoice?bookingId=${booking.id}`} className="text-accent hover:underline">
+        {chargeTemplates.length > 0 && (
+          <form action={boundApplyChargeTemplate} className="flex items-end gap-2 border-t border-border-soft p-3">
+            <div className="flex flex-1 flex-col gap-1">
+              <label className="text-xs text-text-dim">Charge Template</label>
+              <select name="chargeTemplateId" required defaultValue="" className="max-w-xs">
+                <option value="" disabled>
+                  Select…
+                </option>
+                {chargeTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="rounded-md border border-border px-4 py-2 text-sm text-text hover:bg-bg-2">
+              Apply Template
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={`/accounts/vouchers/sales-invoice?bookingId=${booking.id}`}
+          className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
+        >
           Create Sales Invoice
         </Link>
-        <Link href={`/accounts/vouchers/purchase-invoice?bookingId=${booking.id}`} className="text-accent hover:underline">
+        <Link
+          href={`/accounts/vouchers/purchase-invoice?bookingId=${booking.id}`}
+          className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
+        >
           Create Purchase Invoice
         </Link>
         {booking.jobNo && booking.childShipments.length > 0 && (
           <form action={boundGenerateProrate}>
-            <button type="submit" className="text-accent hover:underline">
+            <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2">
               Generate Prorate
             </button>
           </form>
         )}
       </div>
 
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Charges</div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-text-faint">
+              <tr>
+                <th className="px-3 py-2">Charge</th>
+                <th className="px-3 py-2">Ccy</th>
+                <th className="px-3 py-2 text-right">Qty</th>
+                <th className="px-3 py-2 text-right">Sale Rate</th>
+                <th className="px-3 py-2 text-right">Cost Rate</th>
+                <th className="px-3 py-2 text-right">GP</th>
+                <th className="px-3 py-2">Invoiced</th>
+                <th className="px-3 py-2">Prorated</th>
+                <th className="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {booking.charges.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-3 py-4 text-text-faint">
+                    No charges yet.
+                  </td>
+                </tr>
+              )}
+              {booking.charges.map((c) => {
+                const sale = Number(c.qty) * Number(c.saleRate);
+                const cost = Number(c.qty) * Number(c.costRate);
+                const gp = sale - cost;
+                const formId = `charge-${c.id}`;
+                const boundUpdateCharge = updateBookingCharge.bind(null, booking.id, c.id);
+                return (
+                  <tr key={c.id} className="border-t border-border-soft text-text">
+                    <td className="px-3 py-2 font-medium">
+                      <form id={formId} action={boundUpdateCharge} />
+                      {c.chargeMaster.name}
+                    </td>
+                    <td className="px-3 py-2">
+                      <select name="currencyId" form={formId} defaultValue={c.currencyId} className="w-20">
+                        {currencies.map((cu) => (
+                          <option key={cu.id} value={cu.id}>
+                            {cu.code}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <input
+                        name="qty"
+                        form={formId}
+                        type="number"
+                        step="0.01"
+                        defaultValue={c.qty.toString()}
+                        className="w-16 text-right"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <input
+                        name="saleRate"
+                        form={formId}
+                        type="number"
+                        step="0.01"
+                        defaultValue={c.saleRate.toString()}
+                        className="w-24 text-right"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <input
+                        name="costRate"
+                        form={formId}
+                        type="number"
+                        step="0.01"
+                        defaultValue={c.costRate.toString()}
+                        className="w-24 text-right"
+                      />
+                    </td>
+                    <td className={`px-3 py-2 text-right font-medium ${gp >= 0 ? "text-success" : "text-danger"}`}>
+                      {gp.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className="flex flex-wrap gap-1">
+                        {c.saleVoucherId && (
+                          <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Sale</span>
+                        )}
+                        {c.costVoucherId && (
+                          <span className="rounded-full bg-bg-2 px-2 py-0.5 text-xs text-text-dim">Cost</span>
+                        )}
+                        {!c.saleVoucherId && !c.costVoucherId && <span className="text-text-faint">—</span>}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-text-faint">{c.prorated ? "Yes" : "—"}</td>
+                    <td className="px-3 py-2">
+                      <button type="submit" form={formId} className="text-accent hover:underline">
+                        Save
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const ediTab = (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Generate EDI</div>
+        <form action={boundGenerateEdi} className="flex items-end gap-2 p-3">
+          <div className="flex flex-1 flex-col gap-1">
+            <label className="text-xs text-text-dim">EDI Format</label>
+            <select name="ediFormatId" required defaultValue="" className="w-full max-w-xs">
+              <option value="" disabled>
+                {ediFormats.length === 0 ? "No EDI formats set up (Masters → EDI Formats)" : "Select…"}
+              </option>
+              {ediFormats.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+            Generate EDI
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">EDI Exports</div>
+        <table className="w-full text-left text-sm">
+          <thead className="text-text-faint">
+            <tr>
+              <th className="px-3 py-2">Format</th>
+              <th className="px-3 py-2">Generated On</th>
+              <th className="px-3 py-2">Generated By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {booking.ediExports.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-3 py-4 text-text-faint">
+                  No EDI files generated yet.
+                </td>
+              </tr>
+            )}
+            {booking.ediExports.map((e) => (
+              <tr key={e.id} className="border-t border-border-soft text-text">
+                <td className="px-3 py-2 font-medium">
+                  <a href={e.fileUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                    {e.ediFormat.name}
+                  </a>
+                </td>
+                <td className="px-3 py-2 text-text-dim">{e.generatedAt.toLocaleString()}</td>
+                <td className="px-3 py-2 text-text-dim">{e.generatedBy.displayName}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  const quotationsTab = (
+    <div className="rounded-md border border-border">
+      <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Quotations</div>
       <table className="w-full max-w-2xl text-left text-sm">
         <thead className="text-text-faint">
           <tr>
-            <th className="px-2 py-1">Charge</th>
-            <th className="px-2 py-1">Ccy</th>
-            <th className="px-2 py-1">Qty</th>
-            <th className="px-2 py-1">Sale</th>
-            <th className="px-2 py-1">Cost</th>
-            <th className="px-2 py-1">GP</th>
-            <th className="px-2 py-1">Invoiced</th>
-            <th className="px-2 py-1">Prorated</th>
+            <th className="px-3 py-2">Quote No</th>
+            <th className="px-3 py-2">Created Date</th>
+            <th className="px-3 py-2">Status</th>
+            <th className="px-3 py-2">Created By</th>
           </tr>
         </thead>
         <tbody>
-          {booking.charges.length === 0 && (
+          {booking.quotations.length === 0 && (
             <tr>
-              <td colSpan={8} className="px-2 py-4 text-text-faint">
-                No charges yet.
+              <td colSpan={4} className="px-3 py-4 text-text-faint">
+                No quotations yet.
               </td>
             </tr>
           )}
-          {booking.charges.map((c) => {
-            const sale = Number(c.qty) * Number(c.saleRate);
-            const cost = Number(c.qty) * Number(c.costRate);
-            return (
-              <tr key={c.id} className="border-t border-border-soft text-text">
-                <td className="px-2 py-1">{c.chargeMaster.name}</td>
-                <td className="px-2 py-1">{c.currency.code}</td>
-                <td className="px-2 py-1">{c.qty.toString()}</td>
-                <td className="px-2 py-1">{sale.toFixed(2)}</td>
-                <td className="px-2 py-1">{cost.toFixed(2)}</td>
-                <td className="px-2 py-1">{(sale - cost).toFixed(2)}</td>
-                <td className="px-2 py-1 text-text-faint">
-                  {c.saleVoucherId ? "Sale " : ""}
-                  {c.costVoucherId ? "Cost " : ""}
-                  {!c.saleVoucherId && !c.costVoucherId ? "—" : ""}
-                </td>
-                <td className="px-2 py-1 text-text-faint">{c.prorated ? "Yes" : "—"}</td>
-              </tr>
-            );
-          })}
+          {booking.quotations.map((q) => (
+            <tr key={q.id} className="border-t border-border-soft text-text">
+              <td className="px-3 py-2 font-medium">
+                <Link href={`/quotations/list/${q.id}`} className="text-accent hover:underline">
+                  {q.quoteNo}
+                </Link>
+              </td>
+              <td className="px-3 py-2 text-text-dim">{q.createdAt.toLocaleDateString()}</td>
+              <td className="px-3 py-2">
+                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">{q.status}</span>
+              </td>
+              <td className="px-3 py-2 text-text-dim">{q.createdBy?.displayName ?? "—"}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
   );
 
-  const ediTab = (
-    <div>
-      <form action={boundGenerateEdi} className="mb-4 flex max-w-xl gap-2">
-        <select name="ediFormatId" required defaultValue="" className="flex-1">
-          <option value="" disabled>
-            {ediFormats.length === 0 ? "No EDI formats set up (Masters → EDI Formats)" : "Select EDI format…"}
-          </option>
-          {ediFormats.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Generate EDI
-        </button>
-      </form>
-      <ul className="space-y-1 text-sm">
-        {booking.ediExports.length === 0 && <li className="text-text-faint">No EDI files generated yet.</li>}
-        {booking.ediExports.map((e) => (
-          <li key={e.id} className="text-text">
-            <a href={e.fileUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-              {e.ediFormat.name}
-            </a>{" "}
-            <span className="text-text-faint">
-              — {e.generatedAt.toLocaleString()} by {e.generatedBy.displayName}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
-  const quotationsTab = (
-    <ul className="space-y-1 text-sm">
-      {booking.quotations.length === 0 && <li className="text-text-faint">No quotations yet.</li>}
-      {booking.quotations.map((q) => (
-        <li key={q.id}>
-          <Link href={`/quotations/list/${q.id}`} className="text-accent hover:underline">
-            {q.quoteNo}
-          </Link>{" "}
-          <span className="text-text-faint">({q.status})</span>
-        </li>
-      ))}
-    </ul>
-  );
-
   const shipmentsTab = (
-    <div>
-      <form action={boundAttachShipment} className="mb-4 flex max-w-xl gap-2">
-        <select name="shipmentId" required defaultValue="" className="flex-1">
-          <option value="" disabled>
-            {eligibleShipments.length === 0 ? "No eligible shipments" : "Select a shipment to attach…"}
-          </option>
-          {eligibleShipments.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.shipmentNo} — {s.clientOrg.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white">
-          Attach
-        </button>
-      </form>
-      <ul className="space-y-1 text-sm">
-        {booking.childShipments.length === 0 && (
-          <li className="text-text-faint">No shipments attached to this job yet.</li>
-        )}
-        {booking.childShipments.map((s) => (
-          <li key={s.id} className="flex items-center gap-2 rounded-md border border-border-soft bg-bg-1 p-2 text-text">
-            <Link href={`/bookings/${s.id}`} className="text-accent hover:underline">
-              {s.shipmentNo}
-            </Link>
-            <span className="text-text-faint">{s.clientOrg.name}</span>
-            <form action={boundDetachShipment.bind(null, s.id)} className="ml-auto">
-              <button type="submit" className="text-danger hover:underline">
-                Detach
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Attach Shipment</div>
+        <form action={boundAttachShipment} className="flex items-end gap-2 p-3">
+          <div className="flex flex-1 flex-col gap-1">
+            <label className="text-xs text-text-dim">Shipment</label>
+            <select name="shipmentId" required defaultValue="" className="w-full max-w-sm">
+              <option value="" disabled>
+                {eligibleShipments.length === 0 ? "No eligible shipments" : "Select…"}
+              </option>
+              {eligibleShipments.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.shipmentNo} — {s.clientOrg.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+            Attach
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/20 px-3 py-1.5 text-sm font-medium text-text">Attached Shipments</div>
+        <table className="w-full max-w-xl text-left text-sm">
+          <thead className="text-text-faint">
+            <tr>
+              <th className="px-3 py-2">Shipment No</th>
+              <th className="px-3 py-2">Client</th>
+              <th className="px-3 py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {booking.childShipments.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-3 py-4 text-text-faint">
+                  No shipments attached to this job yet.
+                </td>
+              </tr>
+            )}
+            {booking.childShipments.map((s) => (
+              <tr key={s.id} className="border-t border-border-soft text-text">
+                <td className="px-3 py-2 font-medium">
+                  <Link href={`/bookings/${s.id}`} className="text-accent hover:underline">
+                    {s.shipmentNo}
+                  </Link>
+                </td>
+                <td className="px-3 py-2 text-text-dim">{s.clientOrg.name}</td>
+                <td className="px-3 py-2">
+                  <form action={boundDetachShipment.bind(null, s.id)}>
+                    <button type="submit" className="text-danger hover:underline">
+                      Detach
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 
@@ -542,14 +1089,18 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
       )}
 
       <div className="mb-4 flex gap-2">
-        <form action={boundGenerateQuotation}>
-          <button
-            type="submit"
-            className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
-          >
-            Generate Quotation
-          </button>
-        </form>
+        <GenerateQuotationModal
+          action={boundGenerateQuotation}
+          initialCharges={booking.charges.map((c) => ({
+            id: c.id,
+            chargeMasterId: c.chargeMasterId,
+            currencyId: c.currencyId,
+            qty: c.qty.toString(),
+            saleRate: c.saleRate.toString(),
+          }))}
+          chargeMasters={chargeMasters.map((c) => ({ value: c.id, label: c.name }))}
+          currencies={currencies.map((c) => ({ value: c.id, label: c.code }))}
+        />
         {!booking.shipmentNo && (
           <form action={boundGenerateShipment}>
             <button
@@ -577,10 +1128,11 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
           <TabStrip
             tabs={[
               { key: "general", label: "General", content: generalTab },
+              { key: "quotations", label: "Quote List", content: quotationsTab },
+              { key: "charges", label: "Costing", content: chargesTab },
+              { key: "details", label: "Details", content: detailsTab },
               { key: "parties", label: "Organization", content: partiesTab },
               { key: "containers", label: "Containers", content: containersTab },
-              { key: "charges", label: "Costing", content: chargesTab },
-              { key: "quotations", label: "Quote List", content: quotationsTab },
               ...(booking.jobNo ? [{ key: "shipments", label: "Shipments", content: shipmentsTab }] : []),
               ...(booking.jobNo ? [{ key: "edi", label: "EDI", content: ediTab }] : []),
             ]}
