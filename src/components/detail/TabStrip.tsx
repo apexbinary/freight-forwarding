@@ -7,12 +7,12 @@ export function TabStrip({ tabs }: { tabs: { key: string; label: string; content
 
   return (
     <div>
-      <div className="mb-4 flex gap-1 border-b border-border">
+      <div className="mb-4 flex flex-wrap gap-x-3 gap-y-1 border-b border-border">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActive(tab.key)}
-            className={`px-3 py-2 text-sm transition ${
+            className={`whitespace-nowrap px-1 py-2 text-sm transition ${
               active === tab.key
                 ? "border-b-2 border-accent text-text"
                 : "text-text-dim hover:text-text"

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 type Option = { value: string; label: string };
 
@@ -8,10 +9,19 @@ export function VendorQuoteAnalyzerForm({
   action,
   bookings,
 }: {
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   bookings: Option[];
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, undefined);
+
+  useEffect(() => {
+    if (state?.path) router.push(state.path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   return (
     <form action={formAction} className="mb-6 flex max-w-xl flex-col gap-3">

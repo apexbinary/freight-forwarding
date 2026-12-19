@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/Modal";
 
 type Option = { value: string; label: string };
@@ -108,13 +109,14 @@ export function EnquiryWizardModal({
   chargeMasters,
   currencies,
 }: {
-  action: (formData: FormData) => Promise<{ error?: string } | void>;
+  action: (formData: FormData) => Promise<{ error: string } | { id: string }>;
   branches: Option[];
   clientOrgs: Option[];
   locations: Option[];
   chargeMasters: Option[];
   currencies: Option[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -177,10 +179,12 @@ export function EnquiryWizardModal({
 
     startTransition(async () => {
       const result = await action(fd);
-      if (result?.error) {
+      if ("error" in result) {
         setError(result.error);
+        return;
       }
-      // On success the server action redirects, unmounting this component.
+      closeModal();
+      router.push(`/bookings/${result.id}`);
     });
   }
 

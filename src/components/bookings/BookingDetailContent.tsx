@@ -5,6 +5,8 @@ import { getSession } from "@/lib/auth";
 import { TabStrip } from "@/components/detail/TabStrip";
 import { RecordSidebar } from "@/components/RecordSidebar";
 import { GenerateQuotationModal } from "@/components/bookings/GenerateQuotationModal";
+import { GenerateShipmentModal } from "@/components/bookings/GenerateShipmentModal";
+import { GenerateJobModal } from "@/components/bookings/GenerateJobModal";
 import {
   updateBookingHeader,
   generateQuotation,
@@ -31,6 +33,38 @@ const DEPARTMENT_OPTIONS: { value: string; label: string }[] = [
   { value: "SEA_EXPORT_FCL", label: "SEA EXPORT FULL CONTAINER LOAD" },
   { value: "SEA_IMPORT_FCL", label: "SEA IMPORT FULL CONTAINER LOAD" },
   { value: "TRANSPORTATION", label: "TRANSPORTATION" },
+];
+
+const BL_STATUS_OPTIONS = [
+  "CREATED",
+  "DRAFT",
+  "ORIGINAL",
+  "NON_NEGOTIABLE",
+  "EXPRESS",
+  "SURRENDERED",
+  "SEAWAY_BL",
+  "RECEIVED_FOR_SHIPMENT",
+  "TELEX",
+  "COPY",
+];
+
+const ENQUIRY_STATUS_OPTIONS = [
+  "PENDING",
+  "FLOATED",
+  "QUOTED",
+  "APPROVED",
+  "BUDGETARY",
+  "CONFIRMED",
+  "CREATED",
+  "DRAFT",
+  "VERIFIED",
+  "SENT_FOR_REVIEW",
+  "FOLLOW_UP_1",
+  "FOLLOW_UP_2",
+  "FOLLOW_UP_3",
+  "CANCELLED",
+  "LOST",
+  "NO_RESPONSE",
 ];
 
 export async function BookingDetailContent({ id, showBackLink = true }: { id: string; showBackLink?: boolean }) {
@@ -152,6 +186,16 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
             <input name="enquiryDate" type="date" defaultValue={fmt(booking.enquiryDate)} />
           </div>
           <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Status</label>
+            <select name="enquiryStatus" defaultValue={booking.enquiryStatus}>
+              {ENQUIRY_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
             <label className="text-xs text-text-dim">Client</label>
             <select name="clientOrgId" defaultValue={booking.clientOrgId}>
               {organizations.map((o) => (
@@ -198,7 +242,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
     </form>
   );
 
-  const detailsTab = (
+  const enquiryDetailsTab = (
     <form action={boundUpdateHeader} className="flex max-w-3xl flex-col gap-4">
       <div className="rounded-md border border-border">
         <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Enquiry Details</div>
@@ -273,6 +317,16 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
         </div>
       </div>
 
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
+      </div>
+    </form>
+  );
+
+  const routeScheduleTab = (
+    <form action={boundUpdateHeader} className="flex max-w-3xl flex-col gap-4">
       <div className="rounded-md border border-border">
         <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Route &amp; Schedule</div>
         <div className="grid grid-cols-2 gap-3 p-3">
@@ -405,6 +459,16 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
         </div>
       </div>
 
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
+      </div>
+    </form>
+  );
+
+  const plannedContainerTab = (
+    <form action={boundUpdateHeader} className="flex max-w-3xl flex-col gap-4">
       <div className="rounded-md border border-border">
         <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Planned Container / Consignment</div>
         <div className="grid grid-cols-2 gap-3 p-3">
@@ -818,6 +882,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                 const gp = sale - cost;
                 const formId = `charge-${c.id}`;
                 const boundUpdateCharge = updateBookingCharge.bind(null, booking.id, c.id);
+                const locked = Boolean(c.saleVoucherId || c.costVoucherId);
                 return (
                   <tr key={c.id} className="border-t border-border-soft text-text">
                     <td className="px-3 py-2 font-medium">
@@ -825,7 +890,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                       {c.chargeMaster.name}
                     </td>
                     <td className="px-3 py-2">
-                      <select name="currencyId" form={formId} defaultValue={c.currencyId} className="w-20">
+                      <select name="currencyId" form={formId} defaultValue={c.currencyId} disabled={locked} className="w-20">
                         {currencies.map((cu) => (
                           <option key={cu.id} value={cu.id}>
                             {cu.code}
@@ -840,6 +905,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                         type="number"
                         step="0.01"
                         defaultValue={c.qty.toString()}
+                        disabled={locked}
                         className="w-16 text-right"
                       />
                     </td>
@@ -850,6 +916,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                         type="number"
                         step="0.01"
                         defaultValue={c.saleRate.toString()}
+                        disabled={locked}
                         className="w-24 text-right"
                       />
                     </td>
@@ -860,6 +927,7 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                         type="number"
                         step="0.01"
                         defaultValue={c.costRate.toString()}
+                        disabled={locked}
                         className="w-24 text-right"
                       />
                     </td>
@@ -879,9 +947,15 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
                     </td>
                     <td className="px-3 py-2 text-text-faint">{c.prorated ? "Yes" : "—"}</td>
                     <td className="px-3 py-2">
-                      <button type="submit" form={formId} className="text-accent hover:underline">
-                        Save
-                      </button>
+                      {locked ? (
+                        <span title="Invoiced charges can't be edited" className="text-text-faint">
+                          Locked
+                        </span>
+                      ) : (
+                        <button type="submit" form={formId} className="text-accent hover:underline">
+                          Save
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -989,6 +1063,77 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
         </tbody>
       </table>
     </div>
+  );
+
+  const shipmentTab = (
+    <form action={boundUpdateHeader} className="flex max-w-2xl flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Shipment</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Shipment No</label>
+            <input value={booking.shipmentNo ?? ""} disabled />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Shipment Date</label>
+            <input name="shipmentDate" type="date" defaultValue={fmt(booking.shipmentDate)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">BL Status</label>
+            <select name="blStatus" defaultValue={booking.blStatus ?? ""}>
+              <option value="">—</option>
+              {BL_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">HBL No</label>
+            <input name="hblNo" defaultValue={booking.hblNo ?? ""} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">HBL Date</label>
+            <input name="hblDate" type="date" defaultValue={fmt(booking.hblDate)} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
+      </div>
+    </form>
+  );
+
+  const jobTab = (
+    <form action={boundUpdateHeader} className="flex max-w-2xl flex-col gap-4">
+      <div className="rounded-md border border-border">
+        <div className="bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent">Job</div>
+        <div className="grid grid-cols-2 gap-3 p-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Job No</label>
+            <input value={booking.jobNo ?? ""} disabled />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Job Date</label>
+            <input name="jobDate" type="date" defaultValue={fmt(booking.jobDate)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-dim">Job Status</label>
+            <input name="jobStatus" defaultValue={booking.jobStatus ?? ""} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90">
+          Save
+        </button>
+      </div>
+    </form>
   );
 
   const shipmentsTab = (
@@ -1101,38 +1246,24 @@ export async function BookingDetailContent({ id, showBackLink = true }: { id: st
           chargeMasters={chargeMasters.map((c) => ({ value: c.id, label: c.name }))}
           currencies={currencies.map((c) => ({ value: c.id, label: c.code }))}
         />
-        {!booking.shipmentNo && (
-          <form action={boundGenerateShipment}>
-            <button
-              type="submit"
-              className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
-            >
-              Generate Shipment
-            </button>
-          </form>
-        )}
-        {!booking.jobNo && (
-          <form action={boundGenerateJob}>
-            <button
-              type="submit"
-              className="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-2"
-            >
-              Generate Job
-            </button>
-          </form>
-        )}
+        {!booking.shipmentNo && <GenerateShipmentModal action={boundGenerateShipment} />}
+        {!booking.jobNo && <GenerateJobModal action={boundGenerateJob} />}
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <TabStrip
             tabs={[
               { key: "general", label: "General", content: generalTab },
               { key: "quotations", label: "Quote List", content: quotationsTab },
               { key: "charges", label: "Costing", content: chargesTab },
-              { key: "details", label: "Details", content: detailsTab },
+              { key: "enquiryDetails", label: "Enquiry", content: enquiryDetailsTab },
+              { key: "routeSchedule", label: "Route", content: routeScheduleTab },
+              { key: "plannedContainer", label: "Cargo Plan", content: plannedContainerTab },
               { key: "parties", label: "Organization", content: partiesTab },
               { key: "containers", label: "Containers", content: containersTab },
+              ...(booking.shipmentNo ? [{ key: "shipment", label: "Shipment", content: shipmentTab }] : []),
+              ...(booking.jobNo ? [{ key: "job", label: "Job", content: jobTab }] : []),
               ...(booking.jobNo ? [{ key: "shipments", label: "Shipments", content: shipmentsTab }] : []),
               ...(booking.jobNo ? [{ key: "edi", label: "EDI", content: ediTab }] : []),
             ]}

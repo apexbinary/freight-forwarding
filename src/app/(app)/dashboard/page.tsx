@@ -70,15 +70,67 @@ export default async function DashboardPage() {
   const maxDept = Math.max(1, ...data.departmentCounts.map((d) => d.count));
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
+  // Matches the date math in getOverviewDashboard() so each tile's link
+  // reproduces that same count on the target list page. These report pages
+  // all default their date filter to "today only" when from/to are omitted
+  // (see dateRange.ts), so tiles whose underlying count has no date
+  // restriction pass an early `from` to effectively show all-time instead.
+  const now = new Date();
+  const toISO = (d: Date) => d.toISOString().slice(0, 10);
+  const monthStartISO = toISO(new Date(now.getFullYear(), now.getMonth(), 1));
+  const allTimeFrom = "2000-01-01";
+  const todayISO = toISO(now);
+  const in14DaysISO = toISO(new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000));
+
   const tiles: { label: string; value: number; icon: LucideIcon; href?: string }[] = [
-    { label: "Enquiries This Month", value: data.tiles.enquiriesThisMonth, icon: FileText, href: "/customer-service/enquiries" },
-    { label: "Active Shipments", value: data.tiles.activeShipments, icon: Ship, href: "/customer-service/all-shipments" },
-    { label: "Open Jobs", value: data.tiles.openJobs, icon: Briefcase, href: "/documentation/jobs" },
-    { label: "Pending Quotations", value: data.tiles.pendingQuotations, icon: FileSignature, href: "/quotations/list" },
-    { label: "Active Clients", value: data.tiles.activeClients, icon: Building2, href: "/masters/organizations" },
-    { label: "Active Employees", value: data.tiles.activeEmployees, icon: Users, href: "/hr/employees" },
-    { label: "Arrivals (Next 14 Days)", value: data.tiles.upcomingArrivals, icon: PlaneLanding, href: "/customer-service/reports/pending-arrival" },
-    { label: "Pending Leave Requests", value: data.tiles.pendingLeaveRequests, icon: CalendarClock, href: "/hr/leave-requests" },
+    {
+      label: "Enquiries This Month",
+      value: data.tiles.enquiriesThisMonth,
+      icon: FileText,
+      href: `/customer-service/enquiries?dateField=ENQUIRY_DATE&from=${monthStartISO}`,
+    },
+    {
+      label: "Active Shipments",
+      value: data.tiles.activeShipments,
+      icon: Ship,
+      href: `/customer-service/all-shipments?dateField=SHIPMENT_DATE&from=${allTimeFrom}&stage=ACTIVE`,
+    },
+    {
+      label: "Open Jobs",
+      value: data.tiles.openJobs,
+      icon: Briefcase,
+      href: `/documentation/jobs?dateField=JOB_DATE&from=${allTimeFrom}`,
+    },
+    {
+      label: "Pending Quotations",
+      value: data.tiles.pendingQuotations,
+      icon: FileSignature,
+      href: `/quotations/list?status=CREATED&datePreset=CUSTOM&from=${allTimeFrom}&to=${todayISO}`,
+    },
+    {
+      label: "Active Clients",
+      value: data.tiles.activeClients,
+      icon: Building2,
+      href: "/masters/organizations?category=CLIENT&status=ACTIVE",
+    },
+    {
+      label: "Active Employees",
+      value: data.tiles.activeEmployees,
+      icon: Users,
+      href: "/hr/employees?status=ACTIVE",
+    },
+    {
+      label: "Arrivals (Next 14 Days)",
+      value: data.tiles.upcomingArrivals,
+      icon: PlaneLanding,
+      href: `/customer-service/reports/pending-arrival?from=${todayISO}&to=${in14DaysISO}`,
+    },
+    {
+      label: "Pending Leave Requests",
+      value: data.tiles.pendingLeaveRequests,
+      icon: CalendarClock,
+      href: "/hr/leave-requests?status=PENDING",
+    },
   ];
 
   return (

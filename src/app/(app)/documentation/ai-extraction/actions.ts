@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -37,7 +36,7 @@ async function saveFile(companyId: string, entityType: "Booking" | "Organization
 // scoped), and Sales' Visiting Card Data Extractor (kind=VISITING_CARD,
 // organization-scoped instead of booking-scoped) — same cross-module
 // server-action-import pattern already used by generateEdi (bookings/actions.ts).
-export async function createAiExtractionJob(_prev: { error?: string } | undefined, formData: FormData) {
+export async function createAiExtractionJob(_prev: { error?: string; path?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
@@ -110,7 +109,7 @@ export async function createAiExtractionJob(_prev: { error?: string } | undefine
         ? "/sales/visiting-card-extractor"
         : "/documentation/ai-extraction";
   revalidatePath(redirectBase);
-  redirect(`/documentation/ai-extraction/${job.id}`);
+  return { path: `/documentation/ai-extraction/${job.id}` };
 }
 
 export async function updateExtractionNotes(jobId: string, formData: FormData) {

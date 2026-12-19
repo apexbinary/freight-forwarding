@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/Modal";
 
 type Option = { value: string; label: string };
@@ -13,11 +14,12 @@ export function GenerateQuotationModal({
   chargeMasters,
   currencies,
 }: {
-  action: (formData: FormData) => Promise<{ error?: string } | void>;
+  action: (formData: FormData) => Promise<{ error: string } | { id: string }>;
   initialCharges: ChargeLine[];
   chargeMasters: Option[];
   currencies: Option[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [charges, setCharges] = useState<ChargeLine[]>(initialCharges);
   const [error, setError] = useState<string | null>(null);
@@ -63,10 +65,12 @@ export function GenerateQuotationModal({
 
     startTransition(async () => {
       const result = await action(fd);
-      if (result?.error) {
+      if ("error" in result) {
         setError(result.error);
+        return;
       }
-      // On success the server action redirects, unmounting this component.
+      closeModal();
+      router.push(`/quotations/list/${result.id}`);
     });
   }
 

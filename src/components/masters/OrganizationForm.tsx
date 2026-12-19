@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { ORG_CATEGORIES, ORG_PRIMARY_TYPES, ORG_TAX_RECIPIENT_TYPES, ORG_TAXPAYER_TYPES } from "@/lib/masters/orgCategories";
 
 type Option = { value: string; label: string };
@@ -52,17 +53,31 @@ export function OrganizationForm({
   branches = [],
   organizationGroups = [],
   ports = [],
+  onSuccess,
 }: {
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   initialValues?: Values;
   editingCode?: boolean;
   branches?: Option[];
   organizationGroups?: Option[];
+  onSuccess?: () => void;
   ports?: Option[];
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, undefined);
   const v = initialValues ?? {};
   const selectedCategories = new Set(v.categories ?? []);
+
+  useEffect(() => {
+    if (state && !state.error) {
+      if (state.path) router.push(state.path);
+      onSuccess?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   const gridCls = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4";
 
   return (

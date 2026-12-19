@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -14,7 +13,7 @@ const INVOICE_TYPES: JtmCode[] = ["SALES_INVOICE", "PURCHASE_INVOICE"];
 
 export async function createInvoiceVoucher(
   jtmCode: JtmCode,
-  _prev: { error?: string } | undefined,
+  _prev: { error?: string; path?: string } | undefined,
   formData: FormData
 ) {
   const session = await getSession();
@@ -73,12 +72,12 @@ export async function createInvoiceVoucher(
   });
 
   revalidatePath(`/bookings/${bookingId}`);
-  redirect(`/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}`);
+  return { path: `/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}` };
 }
 
 export async function createSimpleVoucher(
   jtmCode: JtmCode,
-  _prev: { error?: string } | undefined,
+  _prev: { error?: string; path?: string } | undefined,
   formData: FormData
 ) {
   const session = await getSession();
@@ -118,7 +117,7 @@ export async function createSimpleVoucher(
     changedById: session.userId,
   });
 
-  redirect(`/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}`);
+  return { path: `/accounts/vouchers/${slugFromJtmCode(jtmCode)}/${voucher.id}` };
 }
 
 export async function changeVoucherStatus(

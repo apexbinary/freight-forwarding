@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 type Option = { value: string; label: string };
 
@@ -8,12 +9,26 @@ export function SimpleVoucherForm({
   action,
   organizations,
   currencies,
+  onSuccess,
 }: {
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   organizations: Option[];
   currencies: Option[];
+  onSuccess?: () => void;
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, undefined);
+
+  useEffect(() => {
+    if (state?.path) {
+      onSuccess?.();
+      router.push(state.path);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   return (
     <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

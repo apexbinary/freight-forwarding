@@ -8,6 +8,7 @@ import { InvoiceChargePicker } from "@/components/accounts/InvoiceChargePicker";
 type Option = { value: string; label: string };
 type ChargeRow = { id: string; label: string; currencyCode: string; qty: string; rate: string };
 type BookingOption = { id: string; label: string };
+type VoucherActionResult = { error?: string; path?: string } | undefined;
 
 export function VoucherFormModal({
   label,
@@ -25,8 +26,8 @@ export function VoucherFormModal({
   label: string;
   isInvoice: boolean;
   rateField?: "saleRate" | "costRate";
-  simpleAction?: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
-  invoiceAction?: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  simpleAction?: (prevState: VoucherActionResult, formData: FormData) => Promise<VoucherActionResult>;
+  invoiceAction?: (prevState: VoucherActionResult, formData: FormData) => Promise<VoucherActionResult>;
   organizations: Option[];
   currencies: Option[];
   bookings?: BookingOption[];
@@ -54,7 +55,7 @@ export function VoucherFormModal({
       {open && (
         <Modal title={`Create ${label}`} onClose={close} maxWidthClassName="max-w-4xl">
           {!isInvoice && simpleAction && (
-            <SimpleVoucherForm action={simpleAction} organizations={organizations} currencies={currencies} />
+            <SimpleVoucherForm action={simpleAction} organizations={organizations} currencies={currencies} onSuccess={close} />
           )}
 
           {isInvoice && !bookingId && (
@@ -84,6 +85,7 @@ export function VoucherFormModal({
                 charges={chargesByBooking?.[bookingId] ?? []}
                 currencies={currencies}
                 vendors={vendors}
+                onSuccess={close}
               />
             </div>
           )}

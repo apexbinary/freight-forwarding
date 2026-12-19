@@ -80,7 +80,7 @@ export async function updateClosedJobDo(bookingId: string, formData: FormData) {
 }
 
 // D7 Charge Template List
-export async function createChargeTemplate(_prev: { error?: string } | undefined, formData: FormData) {
+export async function createChargeTemplate(_prev: { error?: string; path?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
@@ -97,10 +97,10 @@ export async function createChargeTemplate(_prev: { error?: string } | undefined
   });
 
   revalidatePath("/documentation/charge-templates");
-  redirect(`/documentation/charge-templates/${template.id}`);
+  return { path: `/documentation/charge-templates/${template.id}` };
 }
 
-export async function updateChargeTemplate(id: string, _prev: { error?: string } | undefined, formData: FormData) {
+export async function updateChargeTemplate(id: string, _prev: { error?: string; path?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
@@ -118,7 +118,8 @@ export async function updateChargeTemplate(id: string, _prev: { error?: string }
   });
 
   revalidatePath("/documentation/charge-templates");
-  redirect(`/documentation/charge-templates/${id}`);
+  revalidatePath(`/documentation/charge-templates/${id}`);
+  return {};
 }
 
 export async function addChargeTemplateLine(templateId: string, formData: FormData) {

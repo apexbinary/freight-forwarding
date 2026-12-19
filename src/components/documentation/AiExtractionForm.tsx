@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Option = { value: string; label: string };
 
@@ -14,11 +15,20 @@ export function AiExtractionForm({
   action,
   bookings,
 }: {
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   bookings: Option[];
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, undefined);
   const [kind, setKind] = useState("SINGLE_FILE");
+
+  useEffect(() => {
+    if (state?.path) router.push(state.path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   return (
     <form action={formAction} className="mb-6 flex max-w-2xl flex-col gap-3">

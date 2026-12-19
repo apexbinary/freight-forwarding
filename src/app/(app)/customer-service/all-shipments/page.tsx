@@ -76,6 +76,7 @@ export default async function AllShipmentsPage({
   const consigneeOrgId = param(sp, "consigneeOrgId");
   const createdById = param(sp, "createdById");
   const shipmentStatus = param(sp, "shipmentStatus");
+  const stage = param(sp, "stage");
   const type = param(sp, "type");
 
   const dateColumn =
@@ -124,6 +125,7 @@ export default async function AllShipmentsPage({
     ...(type === "Import" ? { department: { in: ["AIR_IMPORT", "LCL_IMPORT", "SEA_IMPORT_FCL"] } } : {}),
     ...(type === "Not Applicable" ? { department: "TRANSPORTATION" } : {}),
     ...(type === "Transit" ? { id: "__none__" } : {}),
+    ...(stage === "ACTIVE" ? { jobNo: null } : {}),
   };
 
   const shipments = await prisma.booking.findMany({

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/Modal";
 
 type Option = { value: string; label: string };
@@ -15,16 +16,40 @@ export function ChargeTemplateModal({
   initialValues,
 }: {
   mode: "create" | "edit";
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   triggerLabel: string;
   triggerClassName: string;
   branches: Option[];
   clients: Option[];
   initialValues?: { name?: string; branchId?: string | null; clientOrgId?: string | null; status?: string };
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [state, formAction, pending] = useActionState(action, undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   const v = initialValues ?? {};
+
+  function closeModal() {
+    setOpen(false);
+    setError(null);
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await action(undefined, fd);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      if (result?.path) router.push(result.path);
+      closeModal();
+    });
+  }
 
   return (
     <>
@@ -32,8 +57,8 @@ export function ChargeTemplateModal({
         {triggerLabel}
       </button>
       {open && (
-        <Modal title={mode === "create" ? "Create Charge Template" : "Edit Charge Template"} onClose={() => setOpen(false)}>
-          <form action={formAction} className="flex flex-col gap-3">
+        <Modal title={mode === "create" ? "Create Charge Template" : "Edit Charge Template"} onClose={closeModal}>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-xs text-text-dim">Template Name *</label>
               <input name="name" defaultValue={v.name} required />
@@ -67,10 +92,10 @@ export function ChargeTemplateModal({
               </div>
             )}
 
-            {state?.error && <p className="text-sm text-danger">{state.error}</p>}
+            {error && <p className="text-sm text-danger">{error}</p>}
 
             <div className="flex justify-end gap-2 border-t border-border-soft pt-3">
-              <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-border px-3 py-1.5 text-sm text-text-dim hover:text-text">
+              <button type="button" onClick={closeModal} className="rounded-md border border-border px-3 py-1.5 text-sm text-text-dim hover:text-text">
                 Cancel
               </button>
               <button type="submit" disabled={pending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60">

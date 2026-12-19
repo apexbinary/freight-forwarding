@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Option = { value: string; label: string };
 type ChargeRow = {
@@ -17,16 +18,30 @@ export function InvoiceChargePicker({
   charges,
   currencies,
   vendors,
+  onSuccess,
 }: {
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   bookingId: string;
   rateField: "saleRate" | "costRate";
   charges: ChargeRow[];
   currencies: Option[];
   vendors?: Option[];
+  onSuccess?: () => void;
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(action, undefined);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (state?.path) {
+      onSuccess?.();
+      router.push(state.path);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   function toggle(id: string) {
     setSelected((s) => {

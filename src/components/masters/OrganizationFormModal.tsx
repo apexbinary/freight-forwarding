@@ -18,7 +18,10 @@ export function OrganizationFormModal({
   initialValues,
 }: {
   mode: "create" | "edit";
-  action: (prevState: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
+  action: (
+    prevState: { error?: string; path?: string } | undefined,
+    formData: FormData
+  ) => Promise<{ error?: string; path?: string } | undefined>;
   triggerLabel: string;
   triggerClassName: string;
   branches: Option[];
@@ -47,6 +50,7 @@ export function OrganizationFormModal({
             organizationGroups={organizationGroups}
             ports={ports}
             initialValues={initialValues}
+            onSuccess={() => setOpen(false)}
           />
         </Modal>
       )}

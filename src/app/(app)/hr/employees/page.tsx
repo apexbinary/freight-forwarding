@@ -4,19 +4,28 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import { SearchableTable, type SearchableRow } from "@/components/common/SearchableTable";
 import { EmployeeFormModal } from "@/components/hr/EmployeeFormModal";
+import { param, type RawSearchParams } from "@/lib/filters/searchParams";
 import { createEmployee, updateEmployee } from "../actions";
+import type { Status } from "@/generated/prisma/client";
 
 // 04-reference-field-inventory.md H1 "Employee Master" list columns:
 // Branch, Name, Code, Type, Designation, Department, Grade, Mobile, Status.
 // Birth Date/Employment/Gender/Join Date were confirmed columns too, but
 // dropped from this list view per user request (still captured on the
 // employee's own Personal/Employee Details tabs).
-export default async function EmployeesPage() {
+export default async function EmployeesPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
   const session = await getSession();
   if (!session) return null;
 
+  const sp = await searchParams;
+  const status = param(sp, "status");
+
   const employees = await prisma.employee.findMany({
-    where: { companyId: session.companyId },
+    where: { companyId: session.companyId, ...(status ? { status: status as Status } : {}) },
     include: { branch: true },
     orderBy: { employeeCode: "asc" },
   });

@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
@@ -9,11 +8,25 @@ import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { nextEnquiryNo, nextShipmentNo, nextJobNo, nextQuoteNo } from "@/lib/documents/numbering";
 import { buildEdiCsv } from "@/lib/documents/edi";
-import type { Department, PartyType } from "@/generated/prisma/client";
+import type { BlStatus, Department, EnquiryStatus, PartyType } from "@/generated/prisma/client";
 
 function optionalString(formData: FormData, name: string) {
   const v = String(formData.get(name) ?? "").trim();
   return v === "" ? null : v;
+}
+
+// Only ever moves enquiryStatus forward along this early-lifecycle sequence.
+// Once it's left this sequence (manually set to FOLLOW_UP_x, LOST,
+// CANCELLED, etc.) workflow events stop touching it — those are deliberate
+// human decisions, not something a Generate Quotation/Shipment click should
+// silently overwrite.
+const ENQUIRY_STATUS_AUTO_ORDER: EnquiryStatus[] = ["PENDING", "FLOATED", "QUOTED", "CONFIRMED"];
+
+function advanceEnquiryStatus(current: EnquiryStatus, target: EnquiryStatus): EnquiryStatus | undefined {
+  const ci = ENQUIRY_STATUS_AUTO_ORDER.indexOf(current);
+  const ti = ENQUIRY_STATUS_AUTO_ORDER.indexOf(target);
+  if (ci === -1 || ti === -1 || ti <= ci) return undefined;
+  return target;
 }
 
 // Backs the 5-step Create Enquiry wizard modal (EnquiryWizardModal) that
@@ -122,6 +135,11 @@ export async function createEnquiryWizard(formData: FormData) {
       action: "CREATE",
       changedById: session.userId,
     });
+
+    const advanced = advanceEnquiryStatus(booking.enquiryStatus, "QUOTED");
+    if (advanced) {
+      await prisma.booking.update({ where: { id: booking.id }, data: { enquiryStatus: advanced } });
+    }
   }
 
   await recordAudit({
@@ -133,7 +151,7 @@ export async function createEnquiryWizard(formData: FormData) {
   });
 
   revalidatePath("/customer-service/enquiries");
-  redirect(`/bookings/${booking.id}`);
+  return { id: booking.id };
 }
 
 export async function updateBookingHeader(bookingId: string, formData: FormData) {
@@ -145,6 +163,27 @@ export async function updateBookingHeader(bookingId: string, formData: FormData)
     data: {
       branchId: optionalString(formData, "branchId") ?? undefined,
       department: (optionalString(formData, "department") as Department | null) ?? undefined,
+      enquiryStatus: formData.has("enquiryStatus")
+        ? ((optionalString(formData, "enquiryStatus") as EnquiryStatus | null) ?? undefined)
+        : undefined,
+      shipmentDate: formData.has("shipmentDate")
+        ? optionalString(formData, "shipmentDate")
+          ? new Date(String(formData.get("shipmentDate")))
+          : null
+        : undefined,
+      blStatus: formData.has("blStatus") ? ((optionalString(formData, "blStatus") as BlStatus | null) ?? null) : undefined,
+      hblNo: formData.has("hblNo") ? optionalString(formData, "hblNo") : undefined,
+      hblDate: formData.has("hblDate")
+        ? optionalString(formData, "hblDate")
+          ? new Date(String(formData.get("hblDate")))
+          : null
+        : undefined,
+      jobDate: formData.has("jobDate")
+        ? optionalString(formData, "jobDate")
+          ? new Date(String(formData.get("jobDate")))
+          : null
+        : undefined,
+      jobStatus: formData.has("jobStatus") ? optionalString(formData, "jobStatus") : undefined,
       enquiryDate: optionalString(formData, "enquiryDate") ? new Date(String(formData.get("enquiryDate"))) : undefined,
       clientOrgId: String(formData.get("clientOrgId") ?? ""),
       clientAddressId: optionalString(formData, "clientAddressId"),
@@ -251,25 +290,38 @@ export async function generateQuotation(bookingId: string, formData: FormData) {
     changedById: session.userId,
   });
 
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  const advanced = booking ? advanceEnquiryStatus(booking.enquiryStatus, "QUOTED") : undefined;
+  if (advanced) {
+    await prisma.booking.update({ where: { id: bookingId }, data: { enquiryStatus: advanced } });
+  }
+
   revalidatePath(`/bookings/${bookingId}`);
-  redirect(`/quotations/list/${quotation.id}`);
+  return { id: quotation.id };
 }
 
-export async function generateShipment(bookingId: string) {
+export async function generateShipment(bookingId: string, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
   if (!booking || booking.shipmentNo) return;
 
+  const shipmentDateRaw = optionalString(formData, "shipmentDate");
+  const hblDateRaw = optionalString(formData, "hblDate");
+
   const shipmentNo = await nextShipmentNo(session.companyId);
+  const advanced = advanceEnquiryStatus(booking.enquiryStatus, "CONFIRMED");
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
       shipmentNo,
-      shipmentDate: new Date(),
+      shipmentDate: shipmentDateRaw ? new Date(shipmentDateRaw) : new Date(),
       shipmentStatus: "BOOKED",
-      blStatus: "CREATED",
+      blStatus: (optionalString(formData, "blStatus") as BlStatus | null) ?? "CREATED",
+      hblNo: optionalString(formData, "hblNo"),
+      hblDate: hblDateRaw ? new Date(hblDateRaw) : null,
+      enquiryStatus: advanced,
     },
   });
 
@@ -285,20 +337,22 @@ export async function generateShipment(bookingId: string) {
   revalidatePath(`/bookings/${bookingId}`);
 }
 
-export async function generateJob(bookingId: string) {
+export async function generateJob(bookingId: string, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
 
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
   if (!booking || booking.jobNo) return;
 
+  const jobDateRaw = optionalString(formData, "jobDate");
+
   const jobNo = await nextJobNo(session.companyId);
   await prisma.booking.update({
     where: { id: bookingId },
     data: {
       jobNo,
-      jobDate: new Date(),
-      jobStatus: "OPENED",
+      jobDate: jobDateRaw ? new Date(jobDateRaw) : new Date(),
+      jobStatus: optionalString(formData, "jobStatus") ?? "OPENED",
       operationalStatus: "OPENED",
     },
   });
@@ -380,6 +434,9 @@ export async function updateBookingCharge(bookingId: string, chargeId: string, f
 
   const currencyId = String(formData.get("currencyId") ?? "");
   if (!currencyId) return;
+
+  const charge = await prisma.bookingCharge.findUnique({ where: { id: chargeId } });
+  if (!charge || charge.saleVoucherId || charge.costVoucherId) return;
 
   await prisma.bookingCharge.update({
     where: { id: chargeId },

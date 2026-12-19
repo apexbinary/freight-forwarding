@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -41,7 +40,7 @@ function organizationExtraFields(formData: FormData) {
   };
 }
 
-export async function createOrganization(_prev: { error?: string } | undefined, formData: FormData) {
+export async function createOrganization(_prev: { error?: string; path?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
   try {
@@ -82,13 +81,13 @@ export async function createOrganization(_prev: { error?: string } | undefined, 
     });
 
     revalidatePath("/masters/organizations");
-    redirect(`/masters/organizations/${org.id}`);
+    return { path: `/masters/organizations/${org.id}` };
   } catch {
     return { error: "Could not create organization. Code may already be in use." };
   }
 }
 
-export async function updateOrganization(id: string, _prev: { error?: string } | undefined, formData: FormData) {
+export async function updateOrganization(id: string, _prev: { error?: string; path?: string } | undefined, formData: FormData) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
   try {
@@ -130,7 +129,7 @@ export async function updateOrganization(id: string, _prev: { error?: string } |
   });
 
   revalidatePath(`/masters/organizations/${id}`);
-  redirect(`/masters/organizations/${id}`);
+  return {};
 }
 
 export async function addOrganizationContact(organizationId: string, formData: FormData) {
